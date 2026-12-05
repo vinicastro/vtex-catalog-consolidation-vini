@@ -12,11 +12,11 @@
 
 ## Completude dos requisitos
 
-- [x] As dúvidas estão formuladas na seção de decisões para Clarify, sem marcadores provisórios.
-- [ ] Os requisitos têm interpretação suficiente para classificar entradas reais. Faltam as decisões D-01 a D-04.
+- [x] As decisões funcionais estão registradas e as questões reservadas ao planejamento estão identificadas.
+- [x] Os requisitos definem como classificar as entradas nos cenários aprovados, inclusive quando a evidência é insuficiente.
 - [x] Os critérios de sucesso permitem comparar contagens, vínculos ou diagnósticos.
 - [x] Os resultados esperados independem da tecnologia adotada.
-- [ ] Todos os cenários têm resultado final definido. CA-06 e CA-07 especificam apenas as garantias já confirmadas.
+- [x] Todos os cenários de aceite descrevem um resultado observável.
 - [x] Há casos de borda para ambiguidade, falha parcial e alteração legítima do catálogo.
 - [x] O escopo funcional e as decisões reservadas ao planejamento estão delimitados.
 - [x] As hipóteses e dependências estão identificadas.
@@ -30,4 +30,6 @@
 
 ## Notas da revisão
 
-Em CA-06, “O destino do registro depende de D-02”. Em CA-07, “O efeito sobre o registro válido depende de D-03”. As perguntas sobre identidade e contrato também exigem decisão do negócio. A especificação está pronta para Clarify. Os dois itens em aberto devem ser reavaliados com as decisões aprovadas antes do planejamento.
+Segunda rodada concluída com 16 de 16 itens documentais atendidos. CA-06 e CA-07 definem os efeitos da incerteza e da rejeição parcial. CA-16 a CA-21 cobrem variantes, validação e reimportação após correções. CA-22 a CA-24 cobrem rastreabilidade, conteúdo do retorno e acesso exclusivo pela integração responsável.
+
+O planejamento deve detalhar a avaliação das evidências, a análise do lote, a consistência por registro e a disponibilização dos resultados. A verificação do isolamento entre integrações depende dos controles externos de autenticação e autorização.
