@@ -1,50 +1,123 @@
-# [PROJECT_NAME] Constitution
-<!-- Example: Spec Constitution, TaskFlow Constitution, etc. -->
+<!--
+Relatório de impacto da sincronização
+Versão: 1.0.0 → 2.0.0.
+Princípios revisados: Contratos do Catálogo e Validação de Entradas foram reunidos
+em Contratos e Validação de Entradas. Consolidação Determinística passou a Regras
+de Consolidação, com retirada da obrigação de independência da ordem de
+processamento. Verificação Automatizada passou a Qualidade e Verificação.
+Diagnóstico Operacional foi preservado.
+Princípios adicionados: Correção Funcional e Integridade, Arquitetura Hexagonal
+Pragmática, Decisões Arquiteturais e Desenvolvimento Assistido por IA.
+Seções de nível 2 adicionadas ou removidas: nenhuma.
+Pendências de preenchimento: nenhuma. Decisões funcionais seguem em especificação.
+-->
 
-## Core Principles
+# Constituição do Projeto Catalog Consolidation
 
-### [PRINCIPLE_1_NAME]
-<!-- Example: I. Library-First -->
-[PRINCIPLE_1_DESCRIPTION]
-<!-- Example: Every feature starts as a standalone library; Libraries must be self-contained, independently testable, documented; Clear purpose required - no organizational-only libraries -->
+## Princípios Fundamentais
 
-### [PRINCIPLE_2_NAME]
-<!-- Example: II. CLI Interface -->
-[PRINCIPLE_2_DESCRIPTION]
-<!-- Example: Every library exposes functionality via CLI; Text in/out protocol: stdin/args → stdout, errors → stderr; Support JSON + human-readable formats -->
+### I. Correção Funcional e Integridade
 
-### [PRINCIPLE_3_NAME]
-<!-- Example: III. Test-First (NON-NEGOTIABLE) -->
-[PRINCIPLE_3_DESCRIPTION]
-<!-- Example: TDD mandatory: Tests written → User approved → Tests fail → Then implement; Red-Green-Refactor cycle strictly enforced -->
+- A prevenção de consolidações incorretas deve orientar as decisões sobre
+  equivalência e persistência.
+- O plano deve explicitar quais alterações de estado devem ser atômicas e como
+  falhas afetam as transações. A persistência deve preservar a integridade
+  referencial.
+- As operações de persistência devem ser idempotentes conforme as regras de
+  negócio aprovadas. A especificação deve definir o efeito esperado do
+  reprocessamento, considerando mudanças legítimas no catálogo.
 
-### [PRINCIPLE_4_NAME]
-<!-- Example: IV. Integration Testing -->
-[PRINCIPLE_4_DESCRIPTION]
-<!-- Example: Focus areas requiring integration tests: New library contract tests, Contract changes, Inter-service communication, Shared schemas -->
+### II. Arquitetura Hexagonal Pragmática
 
-### [PRINCIPLE_5_NAME]
-<!-- Example: V. Observability, VI. Versioning & Breaking Changes, VII. Simplicity -->
-[PRINCIPLE_5_DESCRIPTION]
-<!-- Example: Text I/O ensures debuggability; Structured logging required; Or: MAJOR.MINOR.BUILD format; Or: Start simple, YAGNI principles -->
+- O domínio deve manter suas regras independentes de Spring, SQLite e outras
+  tecnologias externas. Adaptadores devem concentrar o código que integra essas
+  tecnologias ao núcleo da aplicação.
+- A introdução de uma abstração ou padrão deve indicar a necessidade concreta
+  que resolve e justificar a complexidade adicionada.
 
-## [SECTION_2_NAME]
-<!-- Example: Additional Constraints, Security Requirements, Performance Standards, etc. -->
+### III. Qualidade e Verificação
 
-[SECTION_2_CONTENT]
-<!-- Example: Technology stack requirements, compliance standards, deployment policies, etc. -->
+- Os testes automatizados devem verificar os resultados das regras de negócio,
+  priorizando casos negativos, conflitos e integração com a persistência.
+- Mudanças em contratos devem ter testes na fronteira afetada. Correções de
+  defeitos devem incluir um teste de regressão que reproduza o problema.
+- A meta de cobertura é superior a 90%. A revisão deve avaliar também os
+  cenários e resultados verificados pelos testes.
 
-## [SECTION_3_NAME]
-<!-- Example: Development Workflow, Review Process, Quality Gates, etc. -->
+### IV. Decisões Arquiteturais
 
-[SECTION_3_CONTENT]
-<!-- Example: Code review requirements, testing gates, deployment approval process, etc. -->
+- Decisões significativas sobre dependências entre componentes, contratos
+  externos ou garantias de persistência devem ser registradas em ADRs.
+- Cada ADR deve registrar o contexto, as alternativas consideradas, a
+  justificativa, as consequências e as limitações da decisão. Decisões locais e
+  triviais dispensam ADR.
 
-## Governance
-<!-- Example: Constitution supersedes all other practices; Amendments require documentation, approval, migration plan -->
+### V. Desenvolvimento Assistido por IA
 
-[GOVERNANCE_RULES]
-<!-- Example: All PRs/reviews must verify compliance; Complexity must be justified; Use [GUIDANCE_FILE] for runtime development guidance -->
+- Propostas produzidas com IA devem distinguir requisitos confirmados,
+  hipóteses e recomendações. Regras de negócio devem ter origem em requisitos
+  aprovados antes de orientar a implementação.
+- Decisões relevantes propostas com IA devem passar por revisão humana antes
+  da adoção. Na revisão do código, deve ser possível explicar seu comportamento,
+  verificar seus efeitos com testes e justificar a abordagem adotada.
 
-**Version**: [CONSTITUTION_VERSION] | **Ratified**: [RATIFICATION_DATE] | **Last Amended**: [LAST_AMENDED_DATE]
-<!-- Example: Version: 2.1.1 | Ratified: 2025-06-13 | Last Amended: 2025-07-16 -->
+### VI. Regras de Consolidação
+
+- A especificação deve explicitar os critérios de equivalência e conflito,
+  incluindo o comportamento esperado quando a evidência for insuficiente.
+- Similaridade textual, por si só, é insuficiente para comprovar identidade.
+- A escolha de algoritmos ou limiares numéricos deve ser precedida de análise e
+  justificativa que considerem os dados disponíveis e os efeitos de falsos
+  positivos e falsos negativos.
+
+### VII. Contratos e Validação de Entradas
+
+- Contratos novos ou alterados devem explicitar entradas aceitas, campos
+  obrigatórios, significado dos identificadores e saídas. Mudanças em contratos
+  publicados devem documentar os consumidores afetados e o caminho de migração.
+- Entradas externas devem ser validadas antes de afetar os dados consolidados.
+  A especificação deve definir como comunicar registros inválidos e em quais
+  condições o processamento pode prosseguir.
+
+### VIII. Diagnóstico Operacional
+
+- Falhas de consolidação devem informar sua categoria e fornecer contexto
+  suficiente para localizar a operação ou o registro afetado.
+- Os logs devem omitir credenciais, tokens e conteúdo integral das entradas.
+
+## Restrições Técnicas
+
+- A stack do projeto deve usar Kotlin, Java 21, Spring Boot, Maven e SQLite.
+- Configurações que variam entre ambientes devem ser externas à aplicação.
+  Credenciais devem ficar fora do controle de versão.
+- Especificações, ADRs e demais documentos do projeto devem ser escritos em
+  português brasileiro. Identificadores de código e nomes de APIs devem
+  permanecer em inglês.
+
+## Fluxo de Desenvolvimento
+
+- A especificação deve definir critérios de aceitação observáveis. O plano deve
+  indicar os princípios aplicáveis e as formas de verificá-los. A implementação
+  só pode começar após a aprovação da especificação e do plano.
+- Requisitos, decisões, tarefas e testes devem ser rastreáveis entre si.
+- Antes de integrar mudanças na aplicação, deve-se executar o ciclo de
+  verificação com o Maven Wrapper e registrar os resultados e as limitações
+  na revisão.
+
+## Governança
+
+Esta constituição rege especificações, planos, implementações e revisões.
+A revisão deve verificar a conformidade com os princípios aplicáveis e exigir
+a resolução das violações antes da integração das mudanças.
+
+Toda emenda deve registrar sua justificativa e seu impacto, incluir um plano de
+migração quando afetar trabalho existente e receber aprovação de um mantenedor
+antes da integração. A emenda deve atualizar a versão e a data da última
+alteração e preservar a data original de ratificação.
+
+A versão deve seguir o versionamento semântico. Aumente MAJOR para mudanças
+incompatíveis em princípios ou na governança, MINOR para novos princípios ou
+ampliações substanciais compatíveis e PATCH para esclarecimentos que preservem
+as obrigações vigentes.
+
+**Versão** 2.0.0 | **Ratificação** 2026-12-03 | **Última alteração** 2026-12-04
