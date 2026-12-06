@@ -1,0 +1,36 @@
+# Contrato proposto — importar catálogo
+
+## Operação
+
+`POST /imports` recebe um corpo `application/json` contendo o array de registros do arquivo. A resposta síncrona usa JSON. A integração autorizada recebe o resultado apenas na conexão que originou a importação. A versão inicial dispensa consulta posterior por importId. Em perda da resposta, reenviar é uma nova importação sobre o catálogo atual.
+
+A fronteira externa deve autenticar o chamador, verificar a permissão de importação, proteger o transporte e impedir acesso direto à aplicação. A rota de importação é privada. Caso a borda rejeite o solicitante, não encaminha o lote nem disponibiliza identificadores ou resultados. Cabeçalhos livres enviados pelo cliente, Id e SellerName não concedem acesso. Marcar respostas `Cache-Control: no-store`; desabilitar cache compartilhado e captura de corpos na borda. A disponibilidade desses controles é uma dependência de implantação, a verificar em CA-24.
+
+## Entrada
+
+Cada elemento recebe recordIndex a partir de zero, inclusive um elemento estruturalmente inválido. Aplicam-se as regras de campos e nulidade de RF-12. Processar o documento JSON inteiro e verificar a raiz antes de iniciar gravações. Exigir parâmetros de limite de corpo, profundidade do JSON e admissão de importações concorrentes, alinhados entre borda e serviço. Validar limites em bytes efetivamente lidos, inclusive com tamanho inicialmente desconhecido. Dimensioná-los com medições e documentar os valores na implementação.
+
+## Retorno
+
+| Situação | HTTP proposto | Conteúdo mínimo |
+|---|---:|---|
+| Array interpretado e resultados individuais disponíveis | 200 | importId e results em ordem de entrada. Um item para cada posição, inclusive erros ou abstenções. Array vazio devolve results vazio. |
+| Sintaxe inválida ou raiz diferente de array | 400 | importId e motivo de arquivo; zero alterações. |
+| Tipo de mídia incompatível ou corpo acima do limite | 415 ou 413 | Rejeição na admissão, antes de gravar. Erros gerados pela borda podem anteceder a atribuição de importId. |
+| Integração sem autenticação ou sem permissão | 401 ou 403 na borda | Sem conteúdo de importação. |
+| Serviço sem capacidade de admitir o lote ou banco indisponível antes da avaliação | 503 | Motivo operacional seguro. Se o serviço já atribuiu importId, incluí-lo. |
+
+Cada item contém `recordIndex`, `status` e, quando aplicável, `reason` com código estável e mensagem segura. Os valores de status propostos para o contrato são `MATCH`, `NEW`, `INCONCLUSIVO`, `INVALID` e `PROCESSING_ERROR`. Os três últimos exigem motivo. O insucesso técnico de uma ocorrência não se transforma em produto novo nem invalida as demais. Motivos do arquivo usam o mesmo formato fora da lista.
+
+```json
+{
+  "importId": "c63860a0-7ca5-4dae-889d-8fd63dd03409",
+  "results": [
+    {"recordIndex": 0, "status": "MATCH"},
+    {"recordIndex": 1, "status": "INVALID", "reason": {"code": "REQUIRED_FIELD", "message": "Informe SellerName."}},
+    {"recordIndex": 2, "status": "INCONCLUSIVO", "reason": {"code": "GENERIC_DESCRIPTION", "message": "Complemente a descrição do produto."}}
+  ]
+}
+```
+
+O JSON acima ilustra o formato. Um resultado de arquivo pode usar `MALFORMED_BATCH`; falhas por registro podem usar `PERSISTENCE_FAILURE`. Não devolver SQL, pilhas, entidades, candidatos, IDs internos, nomes de outros vendedores, dados de outros lotes ou cópias das entradas. Uma mensagem de validação pode indicar o nome do campo, sem repetir seu valor.

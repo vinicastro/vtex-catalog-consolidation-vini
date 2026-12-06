@@ -31,5 +31,6 @@
 ## Notas da revisão
 
 Segunda rodada concluída com 16 de 16 itens documentais atendidos. CA-06 e CA-07 definem os efeitos da incerteza e da rejeição parcial. CA-16 a CA-21 cobrem variantes, validação e reimportação após correções. CA-22 a CA-24 cobrem rastreabilidade, conteúdo do retorno e acesso exclusivo pela integração responsável.
+A revisão final mantém os 16 itens documentais atendidos. RF-15, CA-25 e CS-08 rastreiam a rejeição de conteúdo comercial incompatível, a continuidade do lote, a integridade do SQLite e a proteção dos logs. A execução do aceite pertence à implementação.
 
 O planejamento deve detalhar a avaliação das evidências, a análise do lote, a consistência por registro e a disponibilização dos resultados. A verificação do isolamento entre integrações depende dos controles externos de autenticação e autorização.

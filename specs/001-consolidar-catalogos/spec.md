@@ -70,6 +70,7 @@ Uma associação incorreta atribui uma oferta ao produto errado. Para verificar 
 | CA-22 | Um lote tem três registros: o primeiro sem `Id`, os outros dois com o mesmo `Id`. O terceiro é rejeitado. | O mesmo arquivo é enviado em duas importações distintas. | Nos resultados, cada ocorrência é localizada pela importação e pela posição original no arquivo. Em cada importação, o diagnóstico da rejeição remete à mesma referência que o resultado do terceiro registro. As seis ocorrências são distinguíveis. |
 | CA-23 | A integração responsável envia um lote com resultados conhecidos de `MATCH`, `NEW`, `INCONCLUSIVO`, registro inválido e falha de processamento. | A integração recebe o resultado. | O retorno identifica a importação e a posição original de cada registro com sua classificação. Para os três últimos casos, informa o motivo correspondente. O conteúdo omite entidades internas, produtos candidatos, informações de outros lotes e detalhes desnecessários do catálogo global. |
 | CA-24 | No ambiente com os controles externos previstos, uma integração autorizada envia um lote. | Verifica-se a entrega do resultado à responsável, a outra integração autorizada e a um solicitante sem autorização. | Apenas a responsável recebe o resultado. Os demais recebem zero informações da importação. |
+| CA-25 | Um lote contém a oferta “Security Test Product” da referência local, com conteúdo suspeito em Brand, e ofertas válidas com identidade confirmada, incluindo uma marca com apóstrofo legítimo. | Importa-se o lote em uma cópia do catálogo e conferem-se retorno, tabelas e logs. | A oferta suspeita recebe `INVALID` com motivo seguro e zero novos produtos ou vínculos. As ofertas válidas são processadas. O esquema e os dados preexistentes são preservados, `integrity_check` retorna `ok`, `foreign_key_check` retorna zero violações e os logs omitem o conteúdo suspeito mesmo em erros. |
 
 ### Casos de borda
 
@@ -101,6 +102,7 @@ O nome exibido em cada vínculo depende da ordem da primeira importação que o 
 | RF-12 | A aplicação deve validar cada registro como objeto JSON, independentemente de eventual validação na origem. `SellerName` e `Name` devem ser textos com conteúdo além de espaços. A ausência do campo, `null`, texto vazio, só com espaços ou valor de outro tipo exige rejeição. Em `Brand`, `Category` e `Id`, ausência, `null` e texto em branco representam informação ausente. Qualquer outro valor fornecido deve ser texto. Entradas válidas seguem para avaliação de identidade, inclusive sem marca ou categoria. | CA-07, CA-18, CA-19, CA-20 |
 | RF-13 | Aceitar lotes enviados pela integração autorizada do marketplace. Disponibilizar cada resultado exclusivamente à integração responsável pelo envio, conforme a autorização externa. | CA-23, CA-24 |
 | RF-14 | Retornar o identificador da importação e, para cada registro interpretado, a posição original e a classificação. Distinguir `MATCH`, `NEW`, `INCONCLUSIVO`, registro inválido e falha de processamento. Informar o motivo de inconclusão, rejeição ou falha. Na rejeição integral de arquivo ilegível, informar o motivo no nível da importação. O retorno deve omitir entidades internas, candidatos, dados de outros lotes e detalhes desnecessários do catálogo global. | CA-14, CA-22, CA-23 |
+| RF-15 | Validar a adequação comercial dos valores antes do matching. Rejeitar como `INVALID` o conteúdo de Brand da oferta “Security Test Product” da referência local e continuar processando os demais registros válidos. A validação deve aceitar pontuação legítima e se basear na adequação ao campo, com motivo seguro no resultado e sem registrar o valor suspeito. | CA-25 |
 
 ### Entidades principais
 
@@ -120,6 +122,7 @@ O nome exibido em cada vínculo depende da ordem da primeira importação que o 
 | CS-05 | Ao inverter a ordem das ofertas, a diferença entre os conjuntos finais de produtos e vínculos é vazia em CA-16 e em CA-17. Aplicam-se os resultados individuais previstos em cada cenário. |
 | CS-06 | Em CA-21, o reenvio produz zero alterações nos três atributos canônicos e zero vínculos adicionais. Em CA-22, cada referência corresponde a exatamente uma ocorrência, inclusive entre importações do mesmo arquivo. |
 | CS-07 | Em CA-23, cada posição do lote tem um resultado identificável e as cinco classificações são distinguíveis. Em CA-24, nenhuma informação do lote é entregue a terceiros. |
+| CS-08 | Em CA-25, há zero alterações atribuíveis ao registro rejeitado, zero violações de FK e zero ocorrências do conteúdo suspeito nos logs. As ofertas válidas mantêm os resultados esperados. |
 
 ## Hipóteses e dependências
 
