@@ -1,12 +1,35 @@
 # ADR 001 — Identidade explicável com evidências do lote inteiro
 
-**Estado** Aprovado na revisão humana. **Escopo** RF-02, RF-03, RF-06, RF-09 e RF-11.
+**Status** Aprovado na revisão humana.
 
-## Contexto e alternativas
+**Data** 2026-12-05 (reorganização documental)
+
+**Referências** RF-02, RF-03, RF-06, RF-09 e RF-11. [Especificação](../spec.md) · [Pesquisa](../research.md) · [Tarefas](../tasks.md)
+
+## Contexto
 
 A entrada e o catálogo têm 262 coincidências de nome após ajustes de caixa e espaços, mas faltam rótulos de identidade. O mesmo texto pode descrever uma variante incompleta ou um acessório. Uma decisão imediata por registro pode cadastrar a oferta genérica antes da evidência que a torna inconclusiva. Um escore fuzzy ou um modelo de IA exigiria medir falsos positivos com exemplos rotulados. Uma lista completa de políticas por categoria limitaria a cobertura aprovada em D-02.
 
-## Decisão proposta
+## Direcionadores da decisão
+
+Preservar a identidade na granularidade comercial do catálogo, explicar as decisões e considerar as evidências do lote antes da escrita. Tratar informação ausente como desconhecida e manter cobertura proporcional aos dados disponíveis.
+
+## Alternativas consideradas
+
+Avaliação imediata por registro, escore fuzzy ou IA, catálogo completo de regras por categoria e avaliação conservadora do lote inteiro por evidências.
+
+## Análise de trade-offs
+
+| Alternativa | Benefícios | Desvantagens | Riscos | Adequação ao contexto |
+|---|---|---|---|---|
+| Decisão por registro | Avaliação imediata | Desconsidera ofertas posteriores | A ordem pode induzir cadastro indevido | Inadequada para variantes reveladas no lote |
+| Escore fuzzy ou IA | Pode ampliar a recuperação de candidatos | Exige calibração com exemplos rotulados | Equivalência incorreta por semelhança | Similaridade pode apoiar a busca |
+| Políticas completas por categoria | Regras explícitas por família | Exige levantamento amplo de atributos | Cobertura inicial limitada | Excede os dados disponíveis na primeira versão |
+| Avaliação do lote por evidências | Decisão explicável e abstenção | Maior custo de comparação | Mais casos inconclusivos em dados incompletos | Escolhida |
+
+## Decisão e justificativa
+
+A avaliação global usa evidência positiva e permite abstenção quando os dados deixam alternativas plausíveis.
 
 1. Ler o lote completo antes da primeira escrita. Manter a posição original e separar registros inválidos. Construir uma representação comparável dos registros válidos e da fotografia do catálogo. Conservar o texto original para cadastro/apresentação. Aplicar trim, caixa independente de locale, condensação de espaços e comparação sem diacríticos em descrições de produto, preservando sinais com significado comercial, separadores decimais, unidades e identificadores de modelo. Tratar pontuação, unidades explícitas e aliases conhecidos por regras localizadas e testadas. Proteger identificadores cuja grafia seja significativa. Marca pode usar aliases conhecidos e forma comparável própria. Categoria auxilia na busca. Para vendedor, aplicar exclusivamente RF-10, com trim e comparação de caixa.
 2. Identificar evidências com funções puras e regras pequenas acompanhadas de exemplos aprovados. Começar por tipo de produto, designação comercial ou modelo identificável e qualificadores explícitos (por exemplo, Pro, capacidade ou medida com unidade). Marca declarada e marca inequívoca no nome podem corroborar a identidade. Categoria e similaridade textual ajudam a recuperar candidatos. A confirmação exige evidência na granularidade comercial do catálogo. A igualdade de descrições específicas normalizadas pode sustentar MATCH quando os atributos são compatíveis, o candidato é único e a evidência disponível afasta conflitos e variantes indistinguíveis. Isso vale também para um catálogo sem identificação completa de SKU. Modelo compartilhado entre um aparelho e sua capa exige checar o tipo do item oferecido.
@@ -16,11 +39,25 @@ A entrada e o catálogo têm 262 coincidências de nome após ajustes de caixa e
 6. Entre ofertas de um produto novo, só compartilhar destino se houver evidência positiva de uma mesma identidade na granularidade comercial disponível, consistente para **todas** as integrantes. A compatibilidade de A com B e de B com C não implica equivalência entre A e C. Uma oferta genérica não une grupos confirmados. Escolher um representante válido e específico por regra estável (mais atributos corroborados, depois ordem lexical da tripla original); usar a tripla de uma única oferta sem sintetizar atributos conflitantes. Validar que esse representante preserva a evidência de identidade necessária à reimportação. Se as alternativas específicas forem incompatíveis e a identidade continuar incerta, abster-se.
 7. Fixar as decisões do lote antes de materializar os destinos. Processar as ocorrências em ordem original para preservar a grafia do primeiro vínculo confirmado. Somente a ocorrência que confirma em commit a criação do produto recebe NEW. As demais ocorrências do grupo recebem MATCH após confirmar seu vínculo. Em falha com rollback, a ocorrência recebe PROCESSING_ERROR, o destino permanece sem materialização e outra ocorrência válida pode criá-lo.
 
-## Normalização de polegadas
+### Normalização de polegadas
 
 Com a mesma quantidade e unidade explícita, tratar como equivalentes `12.9"`, `12.9”`, `12.9″`, `12.9''`, `12.9 polegadas`, `12.9 inch` e `12.9 inches`, em contexto de medida. Preservar os valores originais e o significado do decimal. Testes parametrizados devem cobrir essas formas, quantidades distintas como 12.9 e 129, medidas em pés e casos sem unidade. Uma medida sem unidade mantém essa informação desconhecida e segue as regras de INCONCLUSIVO quando a unidade for necessária para distinguir variantes. O escopo é a equivalência explícita de grafias de polegada.
 
-## Exemplos de aceite
+## Consequências
+
+### Positivas
+
+A abordagem favorece precisão e expõe motivos de abstenção. Uma variante revelada em outro lote não dispara fusão, retificação ou enriquecimento retroativo.
+
+### Negativas
+
+Comparação exaustiva custa aproximadamente O(n × m + n²) para n ofertas e m produtos. A taxa aceitável de abstenção e a precisão em produção ainda precisam de medição.
+
+## Riscos e mitigações
+
+Medir latência e memória antes de estreitar a busca. Derivar regras reutilizáveis por tipo de evidência e testá-las com exemplos sintéticos além da amostra. O Galaxy S23 real não informa capacidade. Os cenários de 128 GB e 256 GB exercitam variantes conhecidas e preservam INCONCLUSIVO quando falta o atributo diferenciador.
+
+## Validação
 
 | Evidência | Expectativa funcional |
 |---|---|
@@ -31,6 +68,8 @@ Com a mesma quantidade e unidade explícita, tratar como equivalentes `12.9"`, `
 | Registro genérico e catálogo sem candidato | INCONCLUSIVO, inclusive em catálogo vazio. |
 | Duas linhas preexistentes compatíveis com a mesma identidade | INCONCLUSIVO. Preservar ambas. |
 
-## Consequências e limites
+T016 verifica o domínio e T017 inclui as permutações e abstenções no fluxo HTTP com SQLite.
 
-A abordagem favorece precisão e expõe motivos de abstenção. Comparação exaustiva custa aproximadamente O(n × m + n²) para n ofertas e m produtos. Medir latência e memória antes de estreitar a busca. Derivar regras reutilizáveis por tipo de evidência e testá-las com exemplos sintéticos além da amostra. O Galaxy S23 real não informa capacidade. Os cenários de 128 GB e 256 GB exercitam variantes conhecidas e preservam INCONCLUSIVO quando falta o atributo diferenciador. Uma variante revelada em outro lote não dispara fusão, retificação ou enriquecimento retroativo. A taxa aceitável de abstenção e a precisão em produção ainda precisam de medição. Como evolução, avaliar Produto–SKU–Oferta para distinguir o produto comercial de suas variantes e ofertas, GTIN/EAN confiáveis e enriquecimento de atributos assistido por IA com validação das evidências.
+## Critérios para reavaliação
+
+Reavaliar a busca com as medições de latência e memória e o comportamento observado de abstenção. Como evolução, avaliar Produto–SKU–Oferta para distinguir o produto comercial de suas variantes e ofertas, GTIN/EAN confiáveis e enriquecimento de atributos assistido por IA com validação das evidências.

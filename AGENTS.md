@@ -39,7 +39,7 @@ consulte `docs/contexto-do-projeto.md` e
 - Utilize as skills do Spec Kit nas etapas apropriadas.
 - Não inicie a implementação antes da aprovação da especificação e do plano.
 - Mantenha rastreabilidade entre requisitos, decisões, tarefas e testes.
-- Registre decisões arquiteturais relevantes em ADRs.
+- Registre decisões arquiteturais relevantes em ADRs utilizando o template localizado em `.specify/templates/adr-template.md`.
 - Proponha alterações para revisão humana antes de decisões significativas.
 
 ## Validação
