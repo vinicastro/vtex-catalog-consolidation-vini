@@ -1,0 +1,5 @@
+root = true
+
+[*.kt]
+# O pacote existente faz parte da estrutura aprovada do projeto.
+ktlint_standard_package-name = disabled

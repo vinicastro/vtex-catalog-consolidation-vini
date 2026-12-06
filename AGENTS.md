@@ -36,6 +36,9 @@ consulte `docs/contexto-do-projeto.md` e
 
 ## Convenções de código Kotlin
 
+- Nomeie variáveis pelo conteúdo e pela etapa, como `incomingOffers`, `catalogProductEvidence` e `identityDecisions`. Na aplicação, a origem pode aparecer no nome, como `productsFromDb`. Use nomes independentes de infraestrutura no domínio.
+- Prefira uma data class nomeada quando `Pair` esconder o significado dos valores. Use extensões para transformações naturais e priorize clareza sobre concisão.
+
 - Consulte os exemplos em `docs/kotlin-style-guide.md`. Mantenha DTOs HTTP explicitamente tipados, conversões em extensões e enums de importação em arquivos com responsabilidade própria.
 
 - Prefira `val`. Use `var` quando o estado realmente precisar mudar. Considere `data class` para modelos, DTOs e objetos de valor com igualdade por conteúdo, e value classes quando distinguirem tipos que poderiam ser confundidos.

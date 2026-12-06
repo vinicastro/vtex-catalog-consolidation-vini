@@ -14,37 +14,41 @@ import javax.sql.DataSource
 import kotlin.test.assertEquals
 
 @SpringBootTest
-class CatalogConfigurationIT @Autowired constructor(private val dataSource: DataSource) {
-    companion object {
-        @TempDir
-        @JvmStatic
-        lateinit var directory: Path
+class CatalogConfigurationIT
+    @Autowired
+    constructor(
+        private val dataSource: DataSource,
+    ) {
+        companion object {
+            @TempDir
+            @JvmStatic
+            lateinit var directory: Path
 
-        @JvmStatic
-        @DynamicPropertySource
-        fun database(properties: DynamicPropertyRegistry) {
-            val path = directory.resolve("catálogo #1.db")
-            DriverManager.getConnection("jdbc:sqlite:$path").use {
-                ResourceDatabasePopulator(ClassPathResource("catalog/legacy.sql")).populate(it)
+            @JvmStatic
+            @DynamicPropertySource
+            fun database(properties: DynamicPropertyRegistry) {
+                val path = directory.resolve("catálogo #1.db")
+                DriverManager.getConnection("jdbc:sqlite:$path").use {
+                    ResourceDatabasePopulator(ClassPathResource("catalog/legacy.sql")).populate(it)
+                }
+                properties.add("catalog.db-path") { path.toString() }
+                properties.add("catalog.busy-timeout-ms") { 137 }
             }
-            properties.add("catalog.db-path") { path.toString() }
-            properties.add("catalog.busy-timeout-ms") { 137 }
         }
-    }
 
-    @Test
-    fun contextLoadsWithMigratedCatalogAndConfiguresEachConnection() {
-        repeat(2) {
-            dataSource.connection.use { c ->
-                c.createStatement().use { statement ->
-                    for ((pragma, expected) in mapOf("user_version" to 1, "foreign_keys" to 1, "busy_timeout" to 137)) {
-                        statement.executeQuery("PRAGMA $pragma").use { rows ->
-                            check(rows.next())
-                            assertEquals(expected, rows.getInt(1), pragma)
+        @Test
+        fun contextLoadsWithMigratedCatalogAndConfiguresEachConnection() {
+            repeat(2) {
+                dataSource.connection.use { c ->
+                    c.createStatement().use { statement ->
+                        for ((pragma, expected) in mapOf("user_version" to 1, "foreign_keys" to 1, "busy_timeout" to 137)) {
+                            statement.executeQuery("PRAGMA $pragma").use { rows ->
+                                check(rows.next())
+                                assertEquals(expected, rows.getInt(1), pragma)
+                            }
                         }
                     }
                 }
             }
         }
     }
-}

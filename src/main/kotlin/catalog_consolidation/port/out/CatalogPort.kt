@@ -5,16 +5,31 @@ import catalog_consolidation.domain.product.Destination
 
 interface CatalogPort {
     fun snapshot(): List<CatalogProduct>
-    fun confirm(destination: Destination, sellerName: String): WriteResult
+
+    fun confirm(
+        destination: Destination,
+        sellerName: String,
+    ): WriteResult
 }
 
 sealed interface WriteResult {
-    data class Committed(val productId: Long, val productCreated: Boolean, val linkCreated: Boolean) : WriteResult
+    data class Committed(
+        val productId: Long,
+        val productCreated: Boolean,
+        val linkCreated: Boolean,
+    ) : WriteResult
+
     data object TransientRollback : WriteResult
+
     data object RolledBack : WriteResult
+
+    data object NotStarted : WriteResult
+
     data object Unconfirmed : WriteResult
 }
 
 class ImportSaturated : RuntimeException("Escritor ocupado.")
 
-class CatalogUnavailable(cause: Throwable) : RuntimeException("Catálogo indisponível.", cause)
+class CatalogUnavailable(
+    cause: Throwable,
+) : RuntimeException("Catálogo indisponível.", cause)

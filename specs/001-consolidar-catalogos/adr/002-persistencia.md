@@ -40,6 +40,12 @@ A migração programática concentra uma única transformação conhecida do leg
 
 ### Espera, saturação e recuperação
 
+A escrita usa uma conexão JDBC dedicada por ocorrência. Falha de abertura gera `TRANSACTION_UNAVAILABLE`. Após falha no commit, a conexão tenta desfazer a transação e é fechada sem restaurar `autoCommit`, operação que poderia provocar outro commit no Xerial. Apenas falhas transitórias do comando com rollback confirmado permitem retry.
+
+O serviço combina admissão limitada, espera pelo escritor, espera de bloqueio por conexão e prazo de processamento medido a partir da aquisição do escritor. O prazo é verificado antes de cada nova escrita e retry. Uma transação em andamento conclui dentro das garantias do SQLite. A janela de retry é por ocorrência. A borda deve limitar a duração total do upload e da requisição. O Tomcat aplica timeout de inatividade durante a leitura do corpo.
+
+`PERSISTENCE_FAILURE` sinaliza falha de escrita com rollback confirmado. `COMMIT_UNCONFIRMED` identifica uma gravação indeterminada. As demais gravações do lote são interrompidas com `PROCESSING_INTERRUPTED`. A confirmação devolvida pelo adaptador é a fonte para contadores de escrita. Falhas da telemetria ficam isoladas da resposta e da liberação dos recursos.
+
 Configurar um tempo máximo de espera por bloqueio do SQLite em cada conexão. Limitar tanto as importações admitidas quanto a espera pelo escritor, antes de iniciar escritas. Dimensionar os limites com os ensaios e respeitar o prazo HTTP. Em saturação ou indisponibilidade antes da avaliação, devolver HTTP 503 com motivo seguro. Durante um lote, esgotar o prazo ou o orçamento de tentativas resulta em PROCESSING_ERROR nas ocorrências afetadas, preservando os commits anteriores. Medir espera, rejeições e bloqueios. [SQLite busy timeout](https://www.sqlite.org/c3ref/busy_timeout.html)
 
 Permitir retry limitado apenas para falhas transitórias classificadas, como banco ocupado antes de iniciar a transação ou após rollback confirmado, com atraso curto e dentro do prazo restante. Manter a identidade e o estado da unidade consistentes entre tentativas. Commit indeterminado exige interromper as escritas do lote, descartar a conexão e reler o estado persistido antes de novas escritas. A ocorrência recebe motivo de resultado não confirmado. FKs, erros de validação e violações de integridade ficam fora do retry.

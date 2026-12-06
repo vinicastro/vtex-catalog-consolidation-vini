@@ -5,14 +5,14 @@ import java.sql.Connection
 import java.sql.ResultSet
 
 internal object CatalogMigration {
-    private const val product = """CREATE TABLE Product (
+    private const val PRODUCT = """CREATE TABLE Product (
         Id INTEGER PRIMARY KEY AUTOINCREMENT, Name TEXT NOT NULL, Brand TEXT, Category TEXT)"""
-    private const val linkColumns = """Id INTEGER PRIMARY KEY AUTOINCREMENT, SellerName TEXT NOT NULL,
+    private const val LINK_COLUMNS = """Id INTEGER PRIMARY KEY AUTOINCREMENT, SellerName TEXT NOT NULL,
         ProductId INTEGER CONSTRAINT FK_Product_Id REFERENCES Product (Id) NOT NULL"""
-    private const val legacyLink = "CREATE TABLE SellerProduct ($linkColumns, SellerProductId INTEGER NOT NULL)"
-    private const val currentLink = "CREATE TABLE SellerProduct ($linkColumns, SellerProductId INTEGER, SellerKey TEXT NOT NULL)"
-    private const val uniqueLink = "CREATE UNIQUE INDEX ux_product_seller ON SellerProduct(ProductId, SellerKey)"
-    private const val legacyColumns = "Id, SellerName, ProductId, SellerProductId"
+    private const val LEGACY_LINK = "CREATE TABLE SellerProduct ($LINK_COLUMNS, SellerProductId INTEGER NOT NULL)"
+    private const val CURRENT_LINK = "CREATE TABLE SellerProduct ($LINK_COLUMNS, SellerProductId INTEGER, SellerKey TEXT NOT NULL)"
+    private const val UNIQUE_LINK = "CREATE UNIQUE INDEX ux_product_seller ON SellerProduct(ProductId, SellerKey)"
+    private const val LEGACY_COLUMNS = "Id, SellerName, ProductId, SellerProductId"
 
     // A conexão é exclusiva da inicialização. DDL, dados, sequência e versão confirmam juntos.
     fun migrate(connection: Connection) {
@@ -42,14 +42,18 @@ internal object CatalogMigration {
         connection.autoCommit = true
     }
 
-    private fun verifySchema(connection: Connection, migrated: Boolean) {
+    private fun verifySchema(
+        connection: Connection,
+        migrated: Boolean,
+    ) {
         // A lista fechada protege também CHECKs, collations, triggers, views e FKs de terceiros.
-        val expected = mutableMapOf(
-            "Product" to product,
-            "SellerProduct" to if (migrated) currentLink else legacyLink,
-            "sqlite_sequence" to "CREATE TABLE sqlite_sequence(name,seq)"
-        )
-        if (migrated) expected["ux_product_seller"] = uniqueLink
+        val expected =
+            mutableMapOf(
+                "Product" to PRODUCT,
+                "SellerProduct" to if (migrated) CURRENT_LINK else LEGACY_LINK,
+                "sqlite_sequence" to "CREATE TABLE sqlite_sequence(name,seq)",
+            )
+        if (migrated) expected["ux_product_seller"] = UNIQUE_LINK
         connection.query("SELECT name, sql FROM main.sqlite_schema") { rows ->
             while (rows.next()) {
                 val ddl = expected.remove(rows.getString("name"))
@@ -61,8 +65,12 @@ internal object CatalogMigration {
         check(expected.isEmpty()) { "Faltam estruturas obrigatórias no catálogo." }
     }
 
-    private fun normalizeDdl(sql: String) = sql.trim().lowercase()
-        .replace(Regex("\\s+"), " ").replace(Regex("\\s*([(),])\\s*"), "$1")
+    private fun normalizeDdl(sql: String) =
+        sql
+            .trim()
+            .lowercase()
+            .replace(Regex("\\s+"), " ")
+            .replace(Regex("\\s*([(),])\\s*"), "$1")
 
     private fun verifyIntegrity(connection: Connection) {
         check(connection.query("PRAGMA foreign_key_check") { !it.next() }) { "O catálogo contém vínculo órfão." }
@@ -74,17 +82,20 @@ internal object CatalogMigration {
     private fun rebuildLinks(connection: Connection) {
         val old = "SellerProduct_legacy"
         connection.execute("ALTER TABLE SellerProduct RENAME TO $old")
-        connection.execute(currentLink)
-        connection.execute(uniqueLink)
+        connection.execute(CURRENT_LINK)
+        connection.execute(UNIQUE_LINK)
         copyLegacyLinks(connection, old)
         verifyLegacyLinks(connection, old)
         preserveSequence(connection, old)
         connection.execute("DROP TABLE $old")
     }
 
-    private fun copyLegacyLinks(connection: Connection, old: String) {
-        val insert = """INSERT INTO SellerProduct ($legacyColumns, SellerKey)
-            SELECT $legacyColumns, ? FROM $old WHERE Id = ?"""
+    private fun copyLegacyLinks(
+        connection: Connection,
+        old: String,
+    ) {
+        val insert = """INSERT INTO SellerProduct ($LEGACY_COLUMNS, SellerKey)
+            SELECT $LEGACY_COLUMNS, ? FROM $old WHERE Id = ?"""
         connection.prepareStatement(insert).use { write ->
             connection.query("SELECT Id, SellerName, typeof(SellerName), typeof(SellerProductId) FROM $old ORDER BY Id") { rows ->
                 while (rows.next()) {
@@ -97,29 +108,48 @@ internal object CatalogMigration {
         }
     }
 
-    private fun verifyLegacyLinks(connection: Connection, old: String) {
+    private fun verifyLegacyLinks(
+        connection: Connection,
+        old: String,
+    ) {
         check(connection.number("SELECT count(*) FROM $old") == connection.number("SELECT count(*) FROM SellerProduct"))
         for ((source, target) in listOf(old to "SellerProduct", "SellerProduct" to old)) {
-            val difference = "SELECT $legacyColumns FROM $source EXCEPT SELECT $legacyColumns FROM $target"
+            val difference = "SELECT $LEGACY_COLUMNS FROM $source EXCEPT SELECT $LEGACY_COLUMNS FROM $target"
             check(connection.query(difference) { !it.next() }) { "Divergência nos valores legados." }
         }
     }
 
-    private fun preserveSequence(connection: Connection, old: String) {
+    private fun preserveSequence(
+        connection: Connection,
+        old: String,
+    ) {
         // A sequência pode exceder MAX(Id), inclusive quando o último vínculo foi excluído.
-        connection.execute("""UPDATE sqlite_sequence SET seq = (SELECT seq FROM sqlite_sequence WHERE name = '$old')
-            WHERE name = 'SellerProduct' AND EXISTS (SELECT 1 FROM sqlite_sequence WHERE name = '$old')""")
-        connection.execute("""INSERT INTO sqlite_sequence(name, seq) SELECT 'SellerProduct', seq FROM sqlite_sequence
-            WHERE name = '$old' AND NOT EXISTS (SELECT 1 FROM sqlite_sequence WHERE name = 'SellerProduct')""")
-        check(connection.query("""SELECT seq FROM sqlite_sequence WHERE name = '$old'
-            EXCEPT SELECT seq FROM sqlite_sequence WHERE name = 'SellerProduct'""") { !it.next() })
+        connection.execute(
+            """UPDATE sqlite_sequence SET seq = (SELECT seq FROM sqlite_sequence WHERE name = '$old')
+            WHERE name = 'SellerProduct' AND EXISTS (SELECT 1 FROM sqlite_sequence WHERE name = '$old')""",
+        )
+        connection.execute(
+            """INSERT INTO sqlite_sequence(name, seq) SELECT 'SellerProduct', seq FROM sqlite_sequence
+            WHERE name = '$old' AND NOT EXISTS (SELECT 1 FROM sqlite_sequence WHERE name = 'SellerProduct')""",
+        )
+        check(
+            connection.query(
+                """SELECT seq FROM sqlite_sequence WHERE name = '$old'
+            EXCEPT SELECT seq FROM sqlite_sequence WHERE name = 'SellerProduct'""",
+            ) { !it.next() },
+        )
     }
 
-    private fun Connection.number(sql: String) = query(sql) { rows ->
-        check(rows.next())
-        rows.getLong(1)
-    }
+    private fun Connection.number(sql: String) =
+        query(sql) { rows ->
+            check(rows.next())
+            rows.getLong(1)
+        }
+
     private fun Connection.execute(sql: String) = createStatement().use { it.execute(sql) }
-    private fun <T> Connection.query(sql: String, read: (ResultSet) -> T): T =
-        createStatement().use { it.executeQuery(sql).use(read) }
+
+    private fun <T> Connection.query(
+        sql: String,
+        read: (ResultSet) -> T,
+    ): T = createStatement().use { it.executeQuery(sql).use(read) }
 }

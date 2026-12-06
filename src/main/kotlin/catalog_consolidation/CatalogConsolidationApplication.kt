@@ -7,5 +7,5 @@ import org.springframework.boot.runApplication
 class CatalogConsolidationApplication
 
 fun main(args: Array<String>) {
-	runApplication<CatalogConsolidationApplication>(*args)
+    runApplication<CatalogConsolidationApplication>(*args)
 }

@@ -11,19 +11,35 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 
 @Component
-class ImportMetrics(private val registry: MeterRegistry) : ImportTelemetry {
+class ImportMetrics(
+    private val registry: MeterRegistry,
+) : ImportTelemetry {
     private val logger = LoggerFactory.getLogger(javaClass)
     private val active = requireNotNull(registry.gauge("catalog.import.active", AtomicInteger()))
 
-    fun admitted(delta: Int) { active.addAndGet(delta) }
+    fun admitted(delta: Int) {
+        active.addAndGet(delta)
+    }
+
     fun received(records: Int) = registry.counter("catalog.import.records.received").increment(records.toDouble())
+
     override fun retry() = registry.counter("catalog.import.retries").increment()
+
     override fun writerWait(nanos: Long) = registry.timer("catalog.import.writer.wait").record(nanos, TimeUnit.NANOSECONDS)
+
     fun rejectedByCapacity() = registry.counter("catalog.import.saturation.rejected").increment()
 
-    fun request(id: UUID, status: Int, nanos: Long) {
+    fun request(
+        id: UUID,
+        status: Int,
+        nanos: Long,
+    ) {
         registry.timer("catalog.import.requests", "status", status.toString()).record(nanos, TimeUnit.NANOSECONDS)
-        logger.atInfo().addKeyValue("importId", id).addKeyValue("httpStatus", status).log("import.request")
+        logger
+            .atInfo()
+            .addKeyValue("importId", id)
+            .addKeyValue("httpStatus", status)
+            .log("import.request")
     }
 
     override fun committed(write: WriteResult.Committed) {
@@ -32,12 +48,28 @@ class ImportMetrics(private val registry: MeterRegistry) : ImportTelemetry {
         registry.counter("catalog.import.links", "effect", effect).increment()
     }
 
-    fun completed(result: ImportResult) {
+    fun completed(
+        result: ImportResult,
+        elapsedNanos: Long,
+    ) {
+        val totals = result.records.groupingBy { it.status }.eachCount()
+        logger
+            .atInfo()
+            .addKeyValue("importId", result.importId)
+            .addKeyValue("durationMs", TimeUnit.NANOSECONDS.toMillis(elapsedNanos))
+            .addKeyValue("received", result.records.size)
+            .addKeyValue("classifications", totals.mapKeys { it.key.name })
+            .log("import.completed")
         result.records.forEach { record ->
             registry.counter("catalog.import.records", "status", record.status.name).increment()
-            logger.atInfo().addKeyValue("importId", result.importId).addKeyValue("recordIndex", record.recordIndex)
-                .addKeyValue("status", record.status.name).addKeyValue("reason", record.reason?.name)
-                .addKeyValue("field", record.field).log("import.record")
+            logger
+                .atInfo()
+                .addKeyValue("importId", result.importId)
+                .addKeyValue("recordIndex", record.recordIndex)
+                .addKeyValue("status", record.status.name)
+                .addKeyValue("reason", record.reason?.name)
+                .addKeyValue("field", record.field)
+                .log("import.record")
         }
     }
 }

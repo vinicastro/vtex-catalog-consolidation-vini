@@ -29,6 +29,7 @@
 	<properties>
 		<java.version>21</java.version>
 		<kotlin.version>2.4.21</kotlin.version>
+		<tomcat.version>11.0.29</tomcat.version>
 	</properties>
 	<dependencies>
 		<dependency>
@@ -68,11 +69,21 @@
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-validation-test</artifactId>
 			<scope>test</scope>
+			<exclusions>
+				<exclusion><groupId>org.mockito</groupId><artifactId>mockito-core</artifactId></exclusion>
+				<exclusion><groupId>org.mockito</groupId><artifactId>mockito-junit-jupiter</artifactId></exclusion>
+				<exclusion><groupId>org.skyscreamer</groupId><artifactId>jsonassert</artifactId></exclusion>
+			</exclusions>
 		</dependency>
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-webmvc-test</artifactId>
 			<scope>test</scope>
+			<exclusions>
+				<exclusion><groupId>org.mockito</groupId><artifactId>mockito-core</artifactId></exclusion>
+				<exclusion><groupId>org.mockito</groupId><artifactId>mockito-junit-jupiter</artifactId></exclusion>
+				<exclusion><groupId>org.skyscreamer</groupId><artifactId>jsonassert</artifactId></exclusion>
+			</exclusions>
 		</dependency>
 		<dependency>
 			<groupId>org.jetbrains.kotlin</groupId>
@@ -102,6 +113,20 @@
 						<phase>verify</phase>
 						<goals><goal>report</goal></goals>
 					</execution>
+					<execution>
+						<id>coverage-gate</id>
+						<goals><goal>check</goal></goals>
+						<configuration>
+							<rules>
+								<rule>
+									<element>BUNDLE</element>
+									<limits>
+										<limit><counter>LINE</counter><value>COVEREDRATIO</value><minimum>0.90</minimum></limit>
+									</limits>
+								</rule>
+							</rules>
+						</configuration>
+					</execution>
 				</executions>
 			</plugin>
 			<plugin>
@@ -130,5 +155,21 @@
 			</plugin>
 		</plugins>
 	</build>
+
+	<profiles>
+		<profile>
+			<id>lint</id>
+			<build>
+				<plugins>
+					<plugin>
+						<groupId>com.github.gantsign.maven</groupId>
+						<artifactId>ktlint-maven-plugin</artifactId>
+						<version>3.7.1</version>
+						<executions><execution><phase>verify</phase><goals><goal>check</goal></goals></execution></executions>
+					</plugin>
+				</plugins>
+			</build>
+		</profile>
+	</profiles>
 
 </project>

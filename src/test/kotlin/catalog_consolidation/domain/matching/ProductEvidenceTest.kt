@@ -12,6 +12,36 @@ import kotlin.test.assertIs
 
 class ProductEvidenceTest {
     @Test
+    fun genericMultiwordNameDoesNotCreateProduct() {
+        val generic = Product("Fone de ouvido sem fio", null, null)
+        assertEquals(
+            IdentityDecision.Uncertain(catalog_consolidation.domain.consolidation.ImportReason.GENERIC_DESCRIPTION),
+            decideIdentities(listOf(Offer(0, null, "A", generic)), emptyList())[0],
+        )
+    }
+
+    @Test
+    fun incompleteMeasuresAndTransposedCodesRemainPlausible() {
+        for ((canonical, incoming) in listOf(
+            "Celular Lumen AX80 128 GB 8 GB" to "Celular Lumen AX80 128 GB",
+            "Celular Lumen AX80 Pro Plus" to "Celular Lumen AX80 Pro",
+            "Camera Lumen AX80" to "Camera Lumen XA80",
+        )) {
+            val offer = Offer(0, null, "A", Product(incoming, "Lumen", null))
+            val catalog = listOf(CatalogProduct(3, Product(canonical, "Lumen", null)))
+            assertIs<IdentityDecision.Uncertain>(decideIdentities(listOf(offer), catalog)[0])
+        }
+    }
+
+    @Test
+    fun explainsMissingCapacityWithoutDisclosingTheAlternative() {
+        val offer = Offer(0, null, "A", Product("Celular Lumen AX80", "Lumen", null))
+        val catalog = listOf(CatalogProduct(3, Product("Celular Lumen AX80 128 GB", "Lumen", null)))
+        val decision = assertIs<IdentityDecision.Uncertain>(decideIdentities(listOf(offer), catalog)[0])
+        assertEquals("capacidade", decision.missingAttribute)
+    }
+
+    @Test
     fun nameLeadsWhenCategoryDiffersButExplicitBrandConflictBlocks() {
         val canonical = Product("Câmera Boreal Lua", "Boreal", "Fotografia")
         val catalog = listOf(CatalogProduct(3, canonical))
@@ -25,8 +55,10 @@ class ProductEvidenceTest {
 
     @Test
     fun lexicalTypoRecoversCandidatesWithoutConfirmingEvenWithoutModelCodes() {
-        for ((original, typo) in listOf("Câmera Boreal Horizonte" to "Câmera Boreal Horizotne",
-            "Monitor Boreal LX40 Solar" to "Monitor Boreal LX40 Soar")) {
+        for ((original, typo) in listOf(
+            "Câmera Boreal Horizonte" to "Câmera Boreal Horizotne",
+            "Monitor Boreal LX40 Solar" to "Monitor Boreal LX40 Soar",
+        )) {
             val candidate = CatalogProduct(3, product(original))
             assertIs<IdentityDecision.Uncertain>(decideIdentities(listOf(Offer(0, null, "A", product(typo))), listOf(candidate))[0])
         }
@@ -36,8 +68,11 @@ class ProductEvidenceTest {
     fun sharedDimensionsDoNotMakeDifferentProductTypesAmbiguous() {
         val carpet = Product("Tapete Aurora 8x10 Listrado", "Aurora", "Casa")
         val frame = Product("Moldura Aurora 8x10 Madeira", "Aurora", "Casa")
-        val decisions = decideIdentities(listOf(Offer(0, null, "A", carpet)),
-            listOf(CatalogProduct(7, carpet), CatalogProduct(8, frame)))
+        val decisions =
+            decideIdentities(
+                listOf(Offer(0, null, "A", carpet)),
+                listOf(CatalogProduct(7, carpet), CatalogProduct(8, frame)),
+            )
         assertEquals(IdentityDecision.Confirmed(Destination.Existing(7)), decisions[0])
     }
 
@@ -52,9 +87,10 @@ class ProductEvidenceTest {
         assertEquals(mapOf(0 to MatchStage.EXACT, 1 to MatchStage.EVIDENCE), stages)
         assertEquals(setOf(IdentityDecision.Confirmed(Destination.Existing(7))), decisions.values.toSet())
         stages.clear()
-        val ambiguous = resolveIdentities(offers, listOf(stored, CatalogProduct(8, reordered))) { index, stage ->
-            stages[index] = stage
-        }
+        val ambiguous =
+            resolveIdentities(offers, listOf(stored, CatalogProduct(8, reordered))) { index, stage ->
+                stages[index] = stage
+            }
         ambiguous.values.forEach { assertIs<IdentityDecision.Uncertain>(it) }
         assertEquals(emptyMap(), stages)
     }
@@ -70,15 +106,23 @@ class ProductEvidenceTest {
     }
 
     private fun product(name: String) = Product(name, "Marca Desconhecida", null)
-    private fun decide(name: String, existing: String): IdentityDecision =
-        decideIdentities(listOf(Offer(0, null, "A", product(name))),
-            listOf(CatalogProduct(7, product(existing)))).getValue(0)
+
+    private fun decide(
+        name: String,
+        existing: String,
+    ): IdentityDecision =
+        decideIdentities(
+            listOf(Offer(0, null, "A", product(name))),
+            listOf(CatalogProduct(7, product(existing))),
+        ).getValue(0)
 
     @ParameterizedTest
     @ValueSource(strings = ["12.9\"", "12.9”", "12.9″", "12.9''", "12.9 polegadas", "12.9 inch", "12.9 inches"])
     fun recognizesExplicitInches(unit: String) {
-        assertEquals(IdentityDecision.Confirmed(Destination.Existing(7)),
-            decide("Tablet Nebula Pro $unit", "Tablet Nebula Pro 12.9 inches"))
+        assertEquals(
+            IdentityDecision.Confirmed(Destination.Existing(7)),
+            decide("Tablet Nebula Pro $unit", "Tablet Nebula Pro 12.9 inches"),
+        )
     }
 
     @ParameterizedTest
@@ -90,14 +134,21 @@ class ProductEvidenceTest {
     @Test
     fun preservesUnitDifferencesAndSupportsMissingBrands() {
         assertIs<IdentityDecision.Uncertain>(decide("Tablet Nebula Pro 12.9 feet", "Tablet Nebula Pro 12.9 inches"))
-        assertEquals(IdentityDecision.Confirmed(Destination.New(product("Tablet Nebula Pro 129 inches"))),
-            decide("Tablet Nebula Pro 129 inches", "Tablet Nebula Pro 12.9 inches"))
+        assertEquals(
+            IdentityDecision.Confirmed(Destination.New(product("Tablet Nebula Pro 129 inches"))),
+            decide("Tablet Nebula Pro 129 inches", "Tablet Nebula Pro 12.9 inches"),
+        )
         val camera = Product("Câmera Lumen 900", null, null)
-        val result = decideIdentities(listOf(Offer(0, null, "A", camera)),
-            listOf(CatalogProduct(9, camera.copy(name = "Camera Lumen 900"))))
+        val result =
+            decideIdentities(
+                listOf(Offer(0, null, "A", camera)),
+                listOf(CatalogProduct(9, camera.copy(name = "Camera Lumen 900"))),
+            )
         assertEquals(IdentityDecision.Confirmed(Destination.Existing(9)), result[0])
-        assertEquals(IdentityDecision.Confirmed(Destination.Existing(7)),
-            decide("Processador Boreal 900", "Processor Boreal 900"))
+        assertEquals(
+            IdentityDecision.Confirmed(Destination.Existing(7)),
+            decide("Processador Boreal 900", "Processor Boreal 900"),
+        )
     }
 
     @Test
@@ -108,8 +159,9 @@ class ProductEvidenceTest {
         val separate = decideIdentities(offers, emptyList())
         assertEquals(IdentityDecision.Confirmed(Destination.New(phone)), separate[0])
         assertEquals(IdentityDecision.Confirmed(Destination.New(cover)), separate[1])
-        val group = listOf(phone.copy(brand = "A"), phone.copy(brand = null), phone.copy(brand = "B"))
-            .mapIndexed { i, p -> Offer(i, null, "A", p) }
+        val group =
+            listOf(phone.copy(brand = "A"), phone.copy(brand = null), phone.copy(brand = "B"))
+                .mapIndexed { i, p -> Offer(i, null, "A", p) }
         for (order in listOf(group, group.reversed())) {
             decideIdentities(order, emptyList()).values.forEach { assertIs<IdentityDecision.Uncertain>(it) }
         }

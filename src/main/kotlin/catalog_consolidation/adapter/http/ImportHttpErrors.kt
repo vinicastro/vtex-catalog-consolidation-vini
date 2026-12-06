@@ -13,13 +13,15 @@ internal class ImportBodyTooLarge : RuntimeException()
 internal class ImportHttpFailure(
     val status: HttpStatus,
     val importId: UUID,
-    val reason: ImportReason
+    val reason: ImportReason,
 ) : RuntimeException(reason.name)
 
 @RestControllerAdvice
 class ImportHttpErrors {
     @ExceptionHandler(ImportHttpFailure::class)
     internal fun handle(failure: ImportHttpFailure): ResponseEntity<BatchError> =
-        ResponseEntity.status(failure.status).cacheControl(CacheControl.noStore())
+        ResponseEntity
+            .status(failure.status)
+            .cacheControl(CacheControl.noStore())
             .body(BatchError(failure.importId, failure.reason.toResponse()))
 }

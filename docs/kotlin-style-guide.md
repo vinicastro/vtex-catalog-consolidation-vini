@@ -1,5 +1,7 @@
 # Convenções Kotlin
 
+Use nomes que revelem conteúdo e etapa, como `incomingOffers`, `normalizedProducts` e `identityDecisions`. Na aplicação, `productsFromDb` pode explicitar a origem. No domínio, prefira `catalogProducts` ou `catalogProductEvidence`. Quando `first` e `second` dificultarem a leitura, considere uma data class com propriedades nomeadas. Use extensões para transformações que se leem naturalmente como operações do tipo.
+
 Controllers recebem dependências pelo construtor e retornam DTOs explícitos. A leitura estrutural do JSON valida os tipos antes de construir o DTO de entrada de cada ocorrência, preservando a rejeição parcial.
 
 ```kotlin

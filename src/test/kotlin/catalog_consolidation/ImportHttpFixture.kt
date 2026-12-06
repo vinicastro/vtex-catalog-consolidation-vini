@@ -20,7 +20,9 @@ import javax.sql.DataSource
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
-abstract class ImportHttpFixture(dataSource: DataSource) {
+abstract class ImportHttpFixture(
+    dataSource: DataSource,
+) {
     protected val database = JdbcTemplate(dataSource)
     protected val json = JsonMapper.builder().build()
     private val client = HttpClient.newHttpClient()
@@ -28,18 +30,27 @@ abstract class ImportHttpFixture(dataSource: DataSource) {
     @LocalServerPort
     private var port = 0
 
-    protected fun post(body: String, contentType: String = "application/json"): HttpResponse<String> {
-        val request = HttpRequest.newBuilder(URI("http://127.0.0.1:$port/imports"))
-            .header("Content-Type", contentType)
-            .POST(HttpRequest.BodyPublishers.ofString(body)).build()
+    protected fun post(
+        body: String,
+        contentType: String = "application/json",
+    ): HttpResponse<String> {
+        val request =
+            HttpRequest
+                .newBuilder(URI("http://127.0.0.1:$port/imports"))
+                .header("Content-Type", contentType)
+                .POST(HttpRequest.BodyPublishers.ofString(body))
+                .build()
         return client.send(request, HttpResponse.BodyHandlers.ofString())
     }
 
-    protected fun get(path: String): HttpResponse<String> = client.send(
-        HttpRequest.newBuilder(URI("http://127.0.0.1:$port$path")).GET().build(), HttpResponse.BodyHandlers.ofString())
+    protected fun get(path: String): HttpResponse<String> =
+        client.send(HttpRequest.newBuilder(URI("http://127.0.0.1:$port$path")).GET().build(), HttpResponse.BodyHandlers.ofString())
 
-    protected fun offer(name: String, seller: String, id: String) =
-        mapOf("Name" to name, "SellerName" to seller, "Id" to id, "Brand" to "Aurora", "Category" to "Celulares")
+    protected fun offer(
+        name: String,
+        seller: String,
+        id: String,
+    ) = mapOf("Name" to name, "SellerName" to seller, "Id" to id, "Brand" to "Aurora", "Category" to "Celulares")
 
     companion object {
         @TempDir

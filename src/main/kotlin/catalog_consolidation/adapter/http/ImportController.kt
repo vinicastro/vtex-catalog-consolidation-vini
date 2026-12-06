@@ -1,14 +1,13 @@
 package catalog_consolidation.adapter.http
 
+import catalog_consolidation.adapter.metrics.ImportMetrics
 import catalog_consolidation.domain.consolidation.ImportBatch
 import catalog_consolidation.domain.consolidation.ImportReason
-import catalog_consolidation.adapter.metrics.ImportMetrics
-import catalog_consolidation.port.out.ImportSaturated
-import org.springframework.beans.factory.annotation.Value
-import java.util.concurrent.Semaphore
 import catalog_consolidation.port.`in`.ImportCatalog
 import catalog_consolidation.port.out.CatalogUnavailable
+import catalog_consolidation.port.out.ImportSaturated
 import jakarta.servlet.http.HttpServletRequest
+import org.springframework.beans.factory.annotation.Value
 import org.springframework.http.CacheControl
 import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType
@@ -16,59 +15,78 @@ import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RestController
 import java.util.UUID
+import java.util.concurrent.Semaphore
 
 @RestController
 class ImportController(
     private val reader: ImportJsonReader,
     private val catalog: ImportCatalog,
     private val metrics: ImportMetrics,
-    @Value("\${catalog.import.max-admitted:4}") maxAdmitted: Int
+    @Value("\${catalog.import.max-admitted:4}") maxAdmitted: Int,
 ) {
     private val permits = Semaphore(maxAdmitted.also { require(it > 0) })
+
     @PostMapping("/imports", consumes = [MediaType.APPLICATION_JSON_VALUE], produces = [MediaType.APPLICATION_JSON_VALUE])
     fun importBatch(request: HttpServletRequest): ResponseEntity<ImportResponse> {
         val importId = UUID.randomUUID()
         val started = System.nanoTime()
         if (!permits.tryAcquire()) {
-            metrics.rejectedByCapacity()
-            metrics.request(importId, 503, System.nanoTime() - started)
+            observe { metrics.rejectedByCapacity() }
+            observe { metrics.request(importId, HttpStatus.SERVICE_UNAVAILABLE.value(), System.nanoTime() - started) }
             throw ImportHttpFailure(HttpStatus.SERVICE_UNAVAILABLE, importId, ImportReason.IMPORT_SATURATED)
         }
-        metrics.admitted(1)
-        var status = 500
+        var status = HttpStatus.INTERNAL_SERVER_ERROR
         try {
-            val result = process(request, importId)
-            status = 200
+            observe { metrics.admitted(1) }
+            val result = process(request, importId, started)
+            status = HttpStatus.OK
             return result
         } catch (failure: ImportHttpFailure) {
-            status = failure.status.value()
+            status = failure.status
             throw failure
         } finally {
-            metrics.admitted(-1)
             permits.release()
-            metrics.request(importId, status, System.nanoTime() - started)
+            observe { metrics.admitted(-1) }
+            observe { metrics.request(importId, status.value(), System.nanoTime() - started) }
         }
     }
 
-    private fun process(request: HttpServletRequest, importId: UUID): ResponseEntity<ImportResponse> {
-        val records = try {
-            reader.read(request.inputStream)
-        } catch (_: ImportBodyTooLarge) {
-            throw ImportHttpFailure(HttpStatus.valueOf(413), importId, ImportReason.PAYLOAD_TOO_LARGE)
+    private inline fun observe(record: () -> Unit) {
+        try {
+            record()
+        } catch (_: RuntimeException) {
+            // Preserva a resposta e a liberação da admissão.
         }
-            ?: throw ImportHttpFailure(HttpStatus.BAD_REQUEST, importId, ImportReason.MALFORMED_BATCH)
-        metrics.received(records.size)
-        val result = try {
-            catalog.importBatch(ImportBatch(importId, records))
-        } catch (_: ImportSaturated) {
-            metrics.rejectedByCapacity()
-            throw ImportHttpFailure(HttpStatus.SERVICE_UNAVAILABLE, importId, ImportReason.IMPORT_SATURATED)
-        } catch (failure: CatalogUnavailable) {
-            throw ImportHttpFailure(HttpStatus.SERVICE_UNAVAILABLE, importId, ImportReason.CATALOG_UNAVAILABLE)
-        }
-        metrics.completed(result)
+    }
+
+    private fun process(
+        request: HttpServletRequest,
+        importId: UUID,
+        started: Long,
+    ): ResponseEntity<ImportResponse> {
+        val records =
+            try {
+                reader.read(request.inputStream)
+            } catch (_: org.apache.catalina.connector.ClientAbortException) {
+                throw ImportHttpFailure(HttpStatus.REQUEST_TIMEOUT, importId, ImportReason.BODY_TIMEOUT)
+            } catch (_: java.net.SocketTimeoutException) {
+                throw ImportHttpFailure(HttpStatus.REQUEST_TIMEOUT, importId, ImportReason.BODY_TIMEOUT)
+            } catch (_: ImportBodyTooLarge) {
+                throw ImportHttpFailure(HttpStatus.PAYLOAD_TOO_LARGE, importId, ImportReason.PAYLOAD_TOO_LARGE)
+            }
+                ?: throw ImportHttpFailure(HttpStatus.BAD_REQUEST, importId, ImportReason.MALFORMED_BATCH)
+        observe { metrics.received(records.size) }
+        val result =
+            try {
+                catalog.importBatch(ImportBatch(importId, records))
+            } catch (_: ImportSaturated) {
+                observe { metrics.rejectedByCapacity() }
+                throw ImportHttpFailure(HttpStatus.SERVICE_UNAVAILABLE, importId, ImportReason.IMPORT_SATURATED)
+            } catch (failure: CatalogUnavailable) {
+                throw ImportHttpFailure(HttpStatus.SERVICE_UNAVAILABLE, importId, ImportReason.CATALOG_UNAVAILABLE)
+            }
+        observe { metrics.completed(result, System.nanoTime() - started) }
         val items = result.records.map { ItemResponse(it.recordIndex, it.status, it.reason?.toResponse(it.field)) }
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(ImportResponse(result.importId, items))
     }
-
 }

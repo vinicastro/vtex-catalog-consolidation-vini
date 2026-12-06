@@ -45,6 +45,8 @@ Com a mesma quantidade e unidade explícita, tratar como equivalentes `12.9"`, `
 
 ### Resolução progressiva
 
+Para criar um produto, a designação composta precisa de corroboração positiva, como marca declarada presente no nome, evidência de modelo, qualificador discriminante ou fato aprovado. Termos genéricos como “sem fio” não acrescentam identidade. A comparação só descarta variedades por medidas quando há valores explícitos e comparáveis de cada lado. Conjuntos de medidas diferentes ou qualificadores parcialmente coincidentes podem refletir informação ausente. A transposição adjacente em um código comercial, com marca e termos de família coincidentes, recupera um candidato plausível. Quando um atributo ausente é identificável, o motivo informa apenas seu nome seguro.
+
 `Name` é a evidência principal. `Brand` e `Category` corroboram a descrição e ajudam a recuperar candidatos. Ausência de marca ou categoria representa informação desconhecida. Uma divergência isolada de categoria permite MATCH quando a identidade pelo nome é suficiente. Marcas explicitamente conflitantes exigem cautela mesmo com nomes iguais. Em MATCH, os atributos canônicos são preservados.
 
 A busca recupera uma palavra lexical com uma única substituição, inserção, remoção ou transposição adjacente quando os demais termos coincidem. A regra reduz o risco de duplicatas por erros pequenos, inclusive sem código de modelo. A semelhança só gera um candidato plausível. Se ofertas equivalentes produzirem decisões de destino diferentes, suas escritas ficam suspensas.

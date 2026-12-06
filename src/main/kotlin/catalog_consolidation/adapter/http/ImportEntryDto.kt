@@ -8,8 +8,7 @@ internal data class ImportEntryDto(
     val sellerName: String,
     val id: String?,
     val brand: String?,
-    val category: String?
+    val category: String?,
 )
 
-internal fun ImportEntryDto.toOffer(recordIndex: Int) =
-    ImportRecord.Offer(recordIndex, id, sellerName, Product(name, brand, category))
+internal fun ImportEntryDto.toOffer(recordIndex: Int) = ImportRecord.Offer(recordIndex, id, sellerName, Product(name, brand, category))

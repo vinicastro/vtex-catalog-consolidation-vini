@@ -17,10 +17,13 @@ Cada elemento recebe recordIndex a partir de zero, inclusive um elemento estrutu
 | Array interpretado e resultados individuais disponíveis | 200 | importId e results em ordem de entrada. Um item para cada posição, inclusive erros ou abstenções. Array vazio devolve results vazio. |
 | Sintaxe inválida ou raiz diferente de array | 400 | importId e motivo de arquivo; zero alterações. |
 | Tipo de mídia incompatível ou corpo acima do limite | 415 ou 413 | Rejeição na admissão, antes de gravar. Erros gerados pela borda podem anteceder a atribuição de importId. |
+| Inatividade durante a leitura do corpo | 408 | Motivo seguro e importId quando a conexão permite responder. Nenhuma escrita iniciada. |
 | Integração sem autenticação ou sem permissão | 401 ou 403 na borda | Sem conteúdo de importação. |
 | Serviço sem capacidade de admitir o lote ou banco indisponível antes da avaliação | 503 | Motivo operacional seguro. Se o serviço já atribuiu importId, incluí-lo. |
 
 Cada item contém `recordIndex`, `status` e, quando aplicável, `reason` com código estável e mensagem segura. Os valores de status propostos para o contrato são `MATCH`, `NEW`, `INCONCLUSIVO`, `INVALID` e `PROCESSING_ERROR`. Os três últimos exigem motivo. O insucesso técnico de uma ocorrência não se transforma em produto novo nem invalida as demais. Motivos do arquivo usam o mesmo formato fora da lista.
+
+Quando a evidência permitir identificar o atributo que falta para resolver uma variante, `AMBIGUOUS_VARIANT` inclui `reason.field` com o nome seguro do atributo. Os valores dos candidatos continuam restritos ao catálogo. `TRANSACTION_UNAVAILABLE` sinaliza que a transação não iniciou. `COMMIT_UNCONFIRMED` sinaliza falta de confirmação após tentativa de gravação.
 
 ```json
 {

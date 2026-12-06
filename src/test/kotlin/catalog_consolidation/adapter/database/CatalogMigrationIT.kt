@@ -18,6 +18,7 @@ import kotlin.test.assertFailsWith
 class CatalogMigrationIT {
     @TempDir
     lateinit var directory: Path
+
     private fun connect(): Connection =
         DriverManager.getConnection("jdbc:sqlite:${directory.resolve("catalog.db")}").also {
             it.createStatement().use { statement -> statement.execute("PRAGMA foreign_keys = ON") }
@@ -30,27 +31,32 @@ class CatalogMigrationIT {
 
     private fun migrate() = connect().use { CatalogMigration.migrate(it) }
 
-    private fun rows(sql: String) = connect().use { connection ->
-        connection.createStatement().use { statement ->
-            statement.executeQuery(sql).use { result ->
-                buildList {
-                    while (result.next()) add((1..result.metaData.columnCount).map { result.getString(it) })
+    private fun rows(sql: String) =
+        connect().use { connection ->
+            connection.createStatement().use { statement ->
+                statement.executeQuery(sql).use { result ->
+                    buildList {
+                        while (result.next()) add((1..result.metaData.columnCount).map { result.getString(it) })
+                    }
                 }
             }
         }
-    }
 
     private fun execute(sql: String) = connect().use { it.createStatement().use { st -> st.execute(sql) } }
 
-    private fun legacyData() = listOf(
-        rows("SELECT * FROM Product ORDER BY Id"),
-        rows("SELECT Id, SellerName, ProductId, SellerProductId FROM SellerProduct ORDER BY Id"),
-        rows("SELECT name, seq FROM sqlite_sequence ORDER BY name")
-    )
+    private fun legacyData() =
+        listOf(
+            rows("SELECT * FROM Product ORDER BY Id"),
+            rows("SELECT Id, SellerName, ProductId, SellerProductId FROM SellerProduct ORDER BY Id"),
+            rows("SELECT name, seq FROM sqlite_sequence ORDER BY name"),
+        )
 
-    private fun snapshot() = legacyData() + listOf(
-        rows("SELECT type, name, sql FROM sqlite_schema ORDER BY name"), rows("PRAGMA user_version")
-    )
+    private fun snapshot() =
+        legacyData() +
+            listOf(
+                rows("SELECT type, name, sql FROM sqlite_schema ORDER BY name"),
+                rows("PRAGMA user_version"),
+            )
 
     @Test
     fun preservesLegacyAndValidatesRestart() {
@@ -66,7 +72,11 @@ class CatalogMigrationIT {
         assertEquals(emptyList(), rows("PRAGMA foreign_key_check"))
         assertFailsWith<SQLException> { execute("DELETE FROM Product WHERE Id = 2") }
         assertFailsWith<SQLException> { execute("INSERT INTO SellerProduct(SellerName,ProductId,SellerKey) VALUES ('X',900,'x')") }
-        assertFailsWith<SQLException> { execute("INSERT INTO SellerProduct(SellerName,ProductId,SellerKey) VALUES ('LOJA Á  B',2,'loja á  b')") }
+        assertFailsWith<SQLException> {
+            execute(
+                "INSERT INTO SellerProduct(SellerName,ProductId,SellerKey) VALUES ('LOJA Á  B',2,'loja á  b')",
+            )
+        }
         assertFailsWith<SQLException> { execute("INSERT INTO SellerProduct(SellerName,ProductId) VALUES ('X',2)") }
         execute("INSERT INTO Product(Name) VALUES ('Produto novo')")
         execute("INSERT INTO SellerProduct(SellerName,ProductId,SellerKey) VALUES ('X',41,'x')")
@@ -91,18 +101,20 @@ class CatalogMigrationIT {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = [
-        "INSERT INTO SellerProduct VALUES (10, 'loja á  b', 2, 123)",
-        "INSERT INTO SellerProduct VALUES (10, '   ', 2, 123)",
-        "INSERT INTO SellerProduct VALUES (10, 'Loja', 2, 'incompatível')",
-        "ALTER TABLE Product ADD COLUMN Extra TEXT",
-        "CREATE UNIQUE INDEX external_index ON SellerProduct(SellerName)",
-        "CREATE VIEW external_view AS SELECT * FROM SellerProduct",
-        "CREATE TRIGGER external_trigger AFTER INSERT ON SellerProduct BEGIN SELECT 1; END",
-        "CREATE TABLE external_table (parent REFERENCES SellerProduct(Id))",
-        "PRAGMA user_version = 9",
-        "PRAGMA user_version = 1"
-    ])
+    @ValueSource(
+        strings = [
+            "INSERT INTO SellerProduct VALUES (10, 'loja á  b', 2, 123)",
+            "INSERT INTO SellerProduct VALUES (10, '   ', 2, 123)",
+            "INSERT INTO SellerProduct VALUES (10, 'Loja', 2, 'incompatível')",
+            "ALTER TABLE Product ADD COLUMN Extra TEXT",
+            "CREATE UNIQUE INDEX external_index ON SellerProduct(SellerName)",
+            "CREATE VIEW external_view AS SELECT * FROM SellerProduct",
+            "CREATE TRIGGER external_trigger AFTER INSERT ON SellerProduct BEGIN SELECT 1; END",
+            "CREATE TABLE external_table (parent REFERENCES SellerProduct(Id))",
+            "PRAGMA user_version = 9",
+            "PRAGMA user_version = 1",
+        ],
+    )
     fun abortsWithoutChangingLegacy(sql: String) {
         execute(sql)
         assertRejectedWithoutChanges()

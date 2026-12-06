@@ -22,9 +22,14 @@ internal fun ProductIdentityEvidence.confirmsByEvidence(other: ProductIdentityEv
 
 private fun ProductIdentityEvidence.measureConflict(other: ProductIdentityEvidence) =
     measures.keys.intersect(other.measures.keys).any { unit ->
-        fun quantities(evidence: ProductIdentityEvidence) = evidence.measures.getValue(unit)
-            .map { it.replace(',', '.').toBigDecimal().stripTrailingZeros() }.toSet()
-        quantities(this) != quantities(other)
+        fun quantities(evidence: ProductIdentityEvidence) =
+            evidence.measures
+                .getValue(unit)
+                .map { it.replace(',', '.').toBigDecimal().stripTrailingZeros() }
+                .toSet()
+        val left = quantities(this).singleOrNull()
+        val right = quantities(other).singleOrNull()
+        left != null && right != null && left != right
     }
 
 internal fun ProductIdentityEvidence.compare(other: ProductIdentityEvidence): Relation {
@@ -40,12 +45,17 @@ internal fun ProductIdentityEvidence.compare(other: ProductIdentityEvidence): Re
         if (brandConflict(other)) return Relation.POSSIBLE
         if (measureConflict(other)) return Relation.DISTINCT
         if (qualifiers != other.qualifiers) {
-            val explicitOnBoth = qualifiers.isNotEmpty() && other.qualifiers.isNotEmpty()
-            if (explicitOnBoth || approvedBase || other.approvedBase) return Relation.DISTINCT
+            val contradictoryQualifiers =
+                qualifiers.isNotEmpty() && other.qualifiers.isNotEmpty() &&
+                    qualifiers.intersect(other.qualifiers).isEmpty()
+            if (contradictoryQualifiers || (approvedBase && qualifiers.isEmpty()) ||
+                (other.approvedBase && other.qualifiers.isEmpty())
+            ) {
+                return Relation.DISTINCT
+            }
         }
         return Relation.POSSIBLE
     }
     if (sharesIdentityIndication(other)) return Relation.POSSIBLE
     return Relation.DISTINCT
 }
-

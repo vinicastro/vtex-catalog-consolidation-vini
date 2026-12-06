@@ -58,10 +58,10 @@
 
 ## Fase final — Entrega e verificação transversal (incremento 4)
 
-- [ ] T028 [P] Preparar `Dockerfile`, `compose.yaml` e `.dockerignore` com build multi-stage pelo Wrapper, runtime Java 21 não root, uma instância, health check de prontidão e volume SQLite gravável com inicialização explícita a partir de cópia. Excluir a referência do contexto e validar persistência após recriar o container. Depende de T026 e T027.
-- [ ] T029 [P] Completar `README.md` com comandos locais e de teste, JaCoCo, envio de JSON por arquivo, inspeção SQLite e diagramas de arquitetura, decisão, sequência e modelo de dados. Usar exemplos sintéticos e documentar limitações, SDD e revisão humana no desenvolvimento assistido por IA. Depende de T026 e T027.
-- [ ] T030 Integrar ao `README.md` os comandos reais de Compose e do volume, a verificação de health, o ensaio de backup/restauração e a premissa de segurança externa. Revisar os diagramas contra a entrega. Depende de T028 e T029.
-- [ ] T031 Executar o [guia](quickstart.md) com `mvnw.cmd test` e `mvnw.cmd verify`, mais o ensaio Compose e a matriz abaixo. Registrar em `README.md` resultados, limitações e relatório `target/site/jacoco/index.html`. Conferir meta de linhas superior a 90%, revisar ramos críticos pelo comportamento e comparar os hashes de `data/reference/catalog.db` e `data/reference/ProductEntry.json` com a pesquisa. Registrar CA-24 como verificado apenas com a borda prevista disponível. Depende de T030 e da matriz completa.
+- [X] T028 [P] Preparar `Dockerfile`, `compose.yaml` e `.dockerignore` com build multi-stage pelo Wrapper, runtime Java 21 não root, uma instância, health check de prontidão e volume SQLite gravável com inicialização explícita a partir de cópia. Excluir a referência do contexto e validar persistência após recriar o container. Depende de T026 e T027.
+- [X] T029 [P] Completar `README.md` com comandos locais e de teste, JaCoCo, envio de JSON por arquivo, inspeção SQLite e diagramas de arquitetura, decisão, sequência e modelo de dados. Usar exemplos sintéticos e documentar limitações, SDD e revisão humana no desenvolvimento assistido por IA. Depende de T026 e T027.
+- [X] T030 Integrar ao `README.md` os comandos reais de Compose e do volume, a verificação de health, o ensaio de backup/restauração e a premissa de segurança externa. Revisar os diagramas contra a entrega. Depende de T028 e T029.
+- [X] T031 Executar o [guia](quickstart.md) com `mvnw.cmd test` e `mvnw.cmd verify`, mais o ensaio Compose e a matriz abaixo. Registrar em `README.md` resultados, limitações e relatório `target/site/jacoco/index.html`. Conferir meta de linhas superior a 90%, revisar ramos críticos pelo comportamento e comparar os hashes de `data/reference/catalog.db` e `data/reference/ProductEntry.json` com a pesquisa. Registrar CA-24 como verificado apenas com a borda prevista disponível. Depende de T030 e da matriz completa.
 
 ## Rastreabilidade de verificação
 
