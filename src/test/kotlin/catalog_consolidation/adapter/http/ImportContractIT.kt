@@ -8,7 +8,35 @@ import javax.sql.DataSource
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 
+@org.springframework.test.context.TestPropertySource(properties = ["catalog.import.max-bytes=1024", "catalog.import.max-depth=8"])
 class ImportContractIT @Autowired constructor(source: DataSource) : ImportHttpFixture(source) {
+    @Test
+    fun correlatesRecordsWithoutRelyingOnSourceIds() {
+        val body = listOf(offer("Camera Boreal Solar", "A", "x") - "Id",
+            offer("Camera Boreal Prisma", "B", "same"), offer("Camera Boreal Lunar", "C", "same"),
+            offer("Camera Boreal Arco", "D", "same") + ("SellerName" to false))
+        val response = post(json.writeValueAsString(body))
+        assertEquals(200, response.statusCode())
+        val result = json.readTree(response.body())
+        assertEquals(listOf(0, 1, 2, 3), result["results"].toList().map { it["recordIndex"].asInt() })
+        assertEquals(listOf("NEW", "NEW", "NEW", "INVALID"), result["results"].toList().map { it["status"].asString() })
+        assertFalse(response.body().contains("same"))
+    }
+
+    @Test
+    fun refusesOversizeDeepWrongMediaAndLaterLookup() {
+        val oversized = post(" ".repeat(1025))
+        assertEquals(413, oversized.statusCode())
+        assertEquals("PAYLOAD_TOO_LARGE", json.readTree(oversized.body())["reason"]["code"].asString())
+        assertEquals(400, post("[".repeat(10) + "]".repeat(10)).statusCode())
+        assertEquals(415, post("[]", "text/plain").statusCode())
+        val response = post("[]")
+        assertEquals(200, response.statusCode())
+        val id = json.readTree(response.body())["importId"].asString()
+        assertEquals(404, get("/imports/$id").statusCode())
+        assertEquals(404, get("/actuator/metrics").statusCode())
+    }
+
     @Test
     fun validatesTypesAndCommercialBrandBeforeIdentityEvaluation() {
         val product = offer("Celular Aurora AR90 128 GB", "Loja", "one")

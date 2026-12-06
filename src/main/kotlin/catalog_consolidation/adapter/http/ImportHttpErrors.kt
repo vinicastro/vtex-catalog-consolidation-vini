@@ -8,6 +8,8 @@ import org.springframework.web.bind.annotation.ExceptionHandler
 import org.springframework.web.bind.annotation.RestControllerAdvice
 import java.util.UUID
 
+internal class ImportBodyTooLarge : RuntimeException()
+
 internal class ImportHttpFailure(
     val status: HttpStatus,
     val importId: UUID,

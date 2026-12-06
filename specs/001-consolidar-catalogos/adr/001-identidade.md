@@ -45,6 +45,10 @@ Com a mesma quantidade e unidade explícita, tratar como equivalentes `12.9"`, `
 
 ### Resolução progressiva
 
+`Name` é a evidência principal. `Brand` e `Category` corroboram a descrição e ajudam a recuperar candidatos. Ausência de marca ou categoria representa informação desconhecida. Uma divergência isolada de categoria permite MATCH quando a identidade pelo nome é suficiente. Marcas explicitamente conflitantes exigem cautela mesmo com nomes iguais. Em MATCH, os atributos canônicos são preservados.
+
+A busca recupera uma palavra lexical com uma única substituição, inserção, remoção ou transposição adjacente quando os demais termos coincidem. A regra reduz o risco de duplicatas por erros pequenos, inclusive sem código de modelo. A semelhança só gera um candidato plausível. Se ofertas equivalentes produzirem decisões de destino diferentes, suas escritas ficam suspensas.
+
 1. **Normalizar e extrair evidências.** Preparar o catálogo e o lote inteiro antes das escritas. Normalizar caixa, espaços, diacríticos, aliases localizados e grafias explícitas de unidades. Manter o texto original para gravação. Qualificadores e medidas informados compõem a identidade na granularidade comercial disponível.
 2. **Tentar a correspondência exata.** Consultar o índice de descrição normalizada. Aceitar um único cadastro específico com marca compatível e sem alternativa plausível conhecida. Conferir também conflitos e relações do lote. Uma oferta mais vaga no lote pode ficar inconclusiva enquanto a variante explícita é confirmada. Evidência conflitante continua bloqueando a confirmação.
 3. **Recuperar e comparar candidatos.** Percorrer o catálogo com indícios de família, fragmentos de designação ou modelo corroborado por marca ou categoria. A forma compacta serve para recuperar candidatos. Uma correspondência por evidências pode aceitar a troca local de posição entre marca declarada e modelo, mantendo o restante da descrição, os qualificadores e as medidas. Campo ausente permanece desconhecido. Conflitos explícitos distinguem variantes quando o contexto permite.

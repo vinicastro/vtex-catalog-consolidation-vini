@@ -28,12 +28,15 @@ abstract class ImportHttpFixture(dataSource: DataSource) {
     @LocalServerPort
     private var port = 0
 
-    protected fun post(body: String): HttpResponse<String> {
+    protected fun post(body: String, contentType: String = "application/json"): HttpResponse<String> {
         val request = HttpRequest.newBuilder(URI("http://127.0.0.1:$port/imports"))
-            .header("Content-Type", "application/json")
+            .header("Content-Type", contentType)
             .POST(HttpRequest.BodyPublishers.ofString(body)).build()
         return client.send(request, HttpResponse.BodyHandlers.ofString())
     }
+
+    protected fun get(path: String): HttpResponse<String> = client.send(
+        HttpRequest.newBuilder(URI("http://127.0.0.1:$port$path")).GET().build(), HttpResponse.BodyHandlers.ofString())
 
     protected fun offer(name: String, seller: String, id: String) =
         mapOf("Name" to name, "SellerName" to seller, "Id" to id, "Brand" to "Aurora", "Category" to "Celulares")

@@ -47,8 +47,19 @@ internal fun resolveIdentities(
     val stored = catalog.map { it.id to extractIdentityEvidence(it.product, facts) }
     val exactIndex = stored.groupBy { it.second.name }
     val batch = offers.associate { it.recordIndex to extractIdentityEvidence(it.product, facts) }
-    return batch.mapValues { (index, current) ->
-        decideIdentity(current, batch.values, exactIndex[current.name].orEmpty(), stored) { stage -> onMatch(index, stage) }
+    val stages = mutableMapOf<Int, MatchStage>()
+    val decisions = batch.mapValues { (index, current) ->
+        decideIdentity(current, batch.values, exactIndex[current.name].orEmpty(), stored) { stage -> stages[index] = stage }
+    }
+    return decisions.mapValues { (index, decision) ->
+        if (decision !is IdentityDecision.Confirmed) return@mapValues decision
+        val evidence = batch.getValue(index)
+        val diverges = batch.any { (peerIndex, peer) ->
+            evidence.compare(peer) == Relation.SAME && decisions[peerIndex] != decision
+        }
+        if (diverges) return@mapValues uncertainVariant()
+        stages[index]?.let { onMatch(index, it) }
+        decision
     }
 }
 

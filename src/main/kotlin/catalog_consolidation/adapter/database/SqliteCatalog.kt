@@ -12,6 +12,7 @@ import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.jdbc.datasource.DataSourceTransactionManager
 import org.springframework.transaction.TransactionException
 import org.springframework.transaction.support.TransactionTemplate
+import java.sql.SQLException
 import javax.sql.DataSource
 
 class SqliteCatalog(dataSource: DataSource) : CatalogPort {
@@ -23,6 +24,8 @@ class SqliteCatalog(dataSource: DataSource) : CatalogPort {
             CatalogProduct(row.getLong("Id"), Product(row.getString("Name"), row.getString("Brand"), row.getString("Category")))
         }
     } catch (failure: DataAccessException) {
+        throw CatalogUnavailable(failure)
+    } catch (failure: java.io.IOException) {
         throw CatalogUnavailable(failure)
     }
 
@@ -41,8 +44,9 @@ class SqliteCatalog(dataSource: DataSource) : CatalogPort {
         })
     } catch (failure: DataAccessException) {
         // Uma falha do comando chega aqui após o rollback pelo TransactionTemplate.
-        WriteResult.RolledBack
-    } catch (failure: TransactionException) {
+        if (generateSequence<Throwable>(failure) { it.cause }.filterIsInstance<SQLException>()
+                .any { (it.errorCode and 0xff) == 5 }) WriteResult.TransientRollback else WriteResult.RolledBack
+    } catch (_: TransactionException) {
         WriteResult.Unconfirmed
     }
 

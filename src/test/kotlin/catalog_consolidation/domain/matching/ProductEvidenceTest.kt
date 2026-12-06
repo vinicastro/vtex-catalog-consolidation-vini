@@ -12,6 +12,27 @@ import kotlin.test.assertIs
 
 class ProductEvidenceTest {
     @Test
+    fun nameLeadsWhenCategoryDiffersButExplicitBrandConflictBlocks() {
+        val canonical = Product("Câmera Boreal Lua", "Boreal", "Fotografia")
+        val catalog = listOf(CatalogProduct(3, canonical))
+        for (brand in listOf(null, "Boreal")) {
+            val offer = Offer(0, null, "A", canonical.copy(brand = brand, category = "Eletrônicos"))
+            assertEquals(IdentityDecision.Confirmed(Destination.Existing(3)), decideIdentities(listOf(offer), catalog)[0])
+        }
+        val conflicting = Offer(0, null, "A", canonical.copy(brand = "Outra"))
+        assertIs<IdentityDecision.Uncertain>(decideIdentities(listOf(conflicting), catalog)[0])
+    }
+
+    @Test
+    fun lexicalTypoRecoversCandidatesWithoutConfirmingEvenWithoutModelCodes() {
+        for ((original, typo) in listOf("Câmera Boreal Horizonte" to "Câmera Boreal Horizotne",
+            "Monitor Boreal LX40 Solar" to "Monitor Boreal LX40 Soar")) {
+            val candidate = CatalogProduct(3, product(original))
+            assertIs<IdentityDecision.Uncertain>(decideIdentities(listOf(Offer(0, null, "A", product(typo))), listOf(candidate))[0])
+        }
+    }
+
+    @Test
     fun sharedDimensionsDoNotMakeDifferentProductTypesAmbiguous() {
         val carpet = Product("Tapete Aurora 8x10 Listrado", "Aurora", "Casa")
         val frame = Product("Moldura Aurora 8x10 Madeira", "Aurora", "Casa")

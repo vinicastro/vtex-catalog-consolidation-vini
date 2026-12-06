@@ -83,3 +83,24 @@ O índice exato resolve correspondências específicas com marca compatível, ap
 O catálogo começou com 975 produtos e zero vínculos. Terminou ambos os envios com 975 produtos e 251 vínculos. Os dois PRAGMAs passaram e os hashes dos arquivos originais coincidiram. A etapa de cada MATCH foi aferida pelo mesmo matcher sobre a fotografia anterior a cada envio e cruzada pelo índice da ocorrência com a resposta HTTP.
 
 Tablet e TV com números sem unidade e um monitor portátil permaneceram ambíguos. As descrições de cinto e motosserra ficaram abaixo da evidência necessária. Os resultados medem o comportamento nessa amostra. A verificação de exatidão depende de exemplos rotulados.
+
+## Verificação em T020–T027
+
+A tabela por posição corrige a atribuição anterior para monitor e cinto. A descrição anterior dos totais por código estava correta.
+
+| recordIndex | Descrição | Código observado | Justificativa |
+|---:|---|---|---|
+| 36 | Portable Monitor ASUS 15.6" | GENERIC_DESCRIPTION | O extrator reconhece marca e medida, mas considera insuficiente a designação restante. |
+| 188 | Belt Leather Reversible | AMBIGUOUS_VARIANT | A grafia da marca diverge entre entrada e catálogo. Nenhum alias de fabricante foi fornecido. |
+| 216 | Chainsaw Electric | GENERIC_DESCRIPTION | O nome descreve o tipo e a alimentação, sem designação comercial suficiente. |
+| 267 | Tablet iPad Pro 12.9 | AMBIGUOUS_VARIANT | A unidade ausente deixa plausível a descrição com polegadas explícitas. |
+| 268 | Smart TV Samsung 55 | AMBIGUOUS_VARIANT | A unidade ausente deixa plausível a descrição com polegadas explícitas. |
+
+| Ensaio | MATCH | NEW | INCONCLUSIVO | INVALID | PROCESSING_ERROR | Produtos criados | Vínculos criados |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Original, envio inicial | 263 | 0 | 5 | 1 | 0 | 0 | 251 |
+| Original, reenvio | 263 | 0 | 5 | 1 | 0 | 0 | 0 |
+| Ampliado, envio inicial | 264 | 1 | 5 | 1 | 0 | 1 | 253 |
+| Ampliado, reenvio | 265 | 0 | 5 | 1 | 0 | 0 | 0 |
+
+O rejeitado recebeu `SUSPICIOUS_CONTENT` em todos os envios. No lote ampliado, duas ofertas de `Camera Boreal Horizonte Lunar` geraram NEW e MATCH e exatamente dois vínculos. No reenvio, ambas receberam MATCH. Os estados finais foram 975 produtos e 251 vínculos e 976 produtos e 253 vínculos, respectivamente. Os 975 produtos originais foram comparados por ID e atributos. Os ensaios confirmaram `integrity_check`, zero violações em `foreign_key_check` e SHA-256 idêntico nas referências.

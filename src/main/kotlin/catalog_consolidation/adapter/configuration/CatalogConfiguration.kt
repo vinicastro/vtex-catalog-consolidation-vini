@@ -4,6 +4,7 @@ import catalog_consolidation.adapter.database.CatalogMigration
 import catalog_consolidation.adapter.database.SqliteCatalog
 import catalog_consolidation.adapter.http.ImportJsonReader
 import catalog_consolidation.port.out.CatalogPort
+import catalog_consolidation.port.out.ImportTelemetry
 import catalog_consolidation.service.consolidation.ImportCatalogService
 import tools.jackson.databind.ObjectMapper
 import org.springframework.beans.factory.annotation.Value
@@ -24,10 +25,21 @@ class CatalogConfiguration {
     fun catalogPort(dataSource: DataSource) = SqliteCatalog(dataSource)
 
     @Bean
-    fun importCatalog(catalog: CatalogPort) = ImportCatalogService(catalog)
+    fun importCatalog(
+        catalog: CatalogPort,
+        telemetry: ImportTelemetry,
+        @Value("\${catalog.import.writer-wait-ms:1500}") writerWaitMs: Long,
+        @Value("\${catalog.import.retry-count:1}") retryCount: Int,
+        @Value("\${catalog.import.retry-window-ms:3500}") retryWindowMs: Long
+    ) = ImportCatalogService(catalog, telemetry = telemetry, writerWaitMs = writerWaitMs,
+        retryCount = retryCount, retryWindowMs = retryWindowMs)
 
     @Bean
-    fun importJsonReader(mapper: ObjectMapper) = ImportJsonReader(mapper)
+    fun importJsonReader(
+        mapper: ObjectMapper,
+        @Value("\${catalog.import.max-bytes:1048576}") maxBytes: Int,
+        @Value("\${catalog.import.max-depth:32}") maxDepth: Int
+    ) = ImportJsonReader(mapper, maxBytes, maxDepth)
 
     @Bean
     fun catalogDataSource(

@@ -1,0 +1,41 @@
+package catalog_consolidation.adapter.metrics
+
+import catalog_consolidation.ImportHttpFixture
+import io.micrometer.core.instrument.MeterRegistry
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
+import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.boot.test.system.CapturedOutput
+import org.springframework.boot.test.system.OutputCaptureExtension
+import javax.sql.DataSource
+import kotlin.test.*
+
+@ExtendWith(OutputCaptureExtension::class)
+class ImportObservabilityIT @Autowired constructor(source: DataSource, private val registry: MeterRegistry) : ImportHttpFixture(source) {
+    @Test
+    fun countsOnlyCommittedEffectsAndCorrelatesOperationalFailure(output: CapturedOutput) {
+        val body = json.writeValueAsString(listOf(offer("Monitor Aurora LX82", "Loja Confidencial", "x")))
+        assertEquals(200, post(body).statusCode())
+        assertEquals(200, post(body).statusCode())
+        database.execute("""CREATE TRIGGER reject_link BEFORE INSERT ON SellerProduct
+            BEGIN SELECT RAISE(ABORT,'fixture'); END""")
+        try {
+            val failed = post(json.writeValueAsString(listOf(offer("Monitor Boreal LX93", "B", "x"))))
+            assertEquals(200, failed.statusCode())
+            val response = json.readTree(failed.body())
+            assertEquals("PROCESSING_ERROR", response["results"][0]["status"].asString())
+            assertTrue(output.all.contains(response["importId"].asString()))
+            assertTrue(Regex(""""recordIndex"\s*:\s*0""").containsMatchIn(output.all))
+            assertFalse(output.all.contains("Loja Confidencial"))
+        } finally {
+            database.execute("DROP TRIGGER reject_link")
+        }
+        assertEquals(1.0, registry.get("catalog.import.products.created").counter().count())
+        assertEquals(1.0, registry.get("catalog.import.links").tag("effect", "reused").counter().count())
+        assertEquals(1.0, registry.get("catalog.import.links").tag("effect", "created").counter().count())
+        assertEquals(1.0, registry.get("catalog.import.records").tag("status", "PROCESSING_ERROR").counter().count())
+        assertEquals(3.0, registry.get("catalog.import.records.received").counter().count())
+        assertEquals(3L, registry.get("catalog.import.requests").tag("status", "200").timer().count())
+        assertTrue(registry.meters.none { it.id.getTag("importId") != null || it.id.getTag("recordIndex") != null })
+    }
+}

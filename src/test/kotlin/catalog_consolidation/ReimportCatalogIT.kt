@@ -46,6 +46,16 @@ class ReimportCatalogIT @Autowired constructor(source: DataSource, private val c
     )
 
     @Test
+    fun exactIdentityPreservesCanonicalAttributesDespiteCategoryDivergence() {
+        val item = offer("Camera Aurora Horizonte", "A", "one")
+        assertEquals(listOf("NEW"), send(item))
+        val before = state()[0]
+        assertEquals(listOf("MATCH"), send((item - "Brand") + ("Category" to "Outro") + ("SellerName" to "B")))
+        assertEquals(before, state()[0])
+        assertEquals(2, state()[1].size)
+    }
+
+    @Test
     fun evidenceMatchReusesTheCanonicalProductAndExactMatchRespectsNewAmbiguity() {
         val original = offer("Monitor Aurora LX40 27 inches", "A", "one")
         val reordered = offer("Monitor LX40 Aurora 27 inches", "B", "two")

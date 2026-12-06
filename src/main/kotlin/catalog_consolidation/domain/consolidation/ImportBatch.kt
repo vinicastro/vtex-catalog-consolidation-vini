@@ -15,6 +15,6 @@ sealed interface ImportRecord {
         val product: Product
     ) : ImportRecord
 
-    data class Invalid(override val recordIndex: Int, val reason: ImportReason) : ImportRecord
+    data class Invalid(override val recordIndex: Int, val reason: ImportReason, val field: String? = null) : ImportRecord
 }
 
