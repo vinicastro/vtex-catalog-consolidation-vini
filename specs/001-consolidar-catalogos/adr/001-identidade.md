@@ -43,6 +43,29 @@ A avaliação global usa evidência positiva e permite abstenção quando os dad
 
 Com a mesma quantidade e unidade explícita, tratar como equivalentes `12.9"`, `12.9”`, `12.9″`, `12.9''`, `12.9 polegadas`, `12.9 inch` e `12.9 inches`, em contexto de medida. Preservar os valores originais e o significado do decimal. Testes parametrizados devem cobrir essas formas, quantidades distintas como 12.9 e 129, medidas em pés e casos sem unidade. Uma medida sem unidade mantém essa informação desconhecida e segue as regras de INCONCLUSIVO quando a unidade for necessária para distinguir variantes. O escopo é a equivalência explícita de grafias de polegada.
 
+### Resolução progressiva
+
+1. **Normalizar e extrair evidências.** Preparar o catálogo e o lote inteiro antes das escritas. Normalizar caixa, espaços, diacríticos, aliases localizados e grafias explícitas de unidades. Manter o texto original para gravação. Qualificadores e medidas informados compõem a identidade na granularidade comercial disponível.
+2. **Tentar a correspondência exata.** Consultar o índice de descrição normalizada. Aceitar um único cadastro específico com marca compatível e sem alternativa plausível conhecida. Conferir também conflitos e relações do lote. Uma oferta mais vaga no lote pode ficar inconclusiva enquanto a variante explícita é confirmada. Evidência conflitante continua bloqueando a confirmação.
+3. **Recuperar e comparar candidatos.** Percorrer o catálogo com indícios de família, fragmentos de designação ou modelo corroborado por marca ou categoria. A forma compacta serve para recuperar candidatos. Uma correspondência por evidências pode aceitar a troca local de posição entre marca declarada e modelo, mantendo o restante da descrição, os qualificadores e as medidas. Campo ausente permanece desconhecido. Conflitos explícitos distinguem variantes quando o contexto permite.
+4. **Resolver.** Confirmar MATCH quando sobrar um cadastro confirmado. Retornar INCONCLUSIVO diante de evidência insuficiente, alternativas plausíveis ou grupo incompatível. Para NEW, exigir uma designação específica e um grupo consistente. A ausência de qualificadores só identifica a versão base se houver evidência positiva quando uma variante conhecida torna a descrição ambígua. CA-17 fornece esse fato por `ApprovedIdentityFacts`.
+
+```mermaid
+flowchart TD
+    A[Normalizar catálogo e lote] --> B{Descrição específica e lote consistente?}
+    B -->|Não| U[INCONCLUSIVO]
+    B -->|Sim| C{Exato único com guardas satisfeitas?}
+    C -->|Sim| M[MATCH após commit do vínculo]
+    C -->|Não| D[Recuperar e comparar candidatos]
+    D --> E{Alternativa plausível ou conflito não resolvido?}
+    E -->|Sim| U
+    E -->|Não| F{Cadastro confirmado?}
+    F -->|Sim| M
+    F -->|Não| N[NEW após commit da criação do produto]
+```
+
+Comparar todas as evidências para cada oferta simplificaria a ordem de execução, ao custo de repetir comparações quando a identidade exata já é confiável. Aceitar apenas igualdade normalizada reduziria o custo, mas perderia variantes e grafias que precisam de avaliação. A via progressiva usa a consulta exata com verificação de alternativas e reserva a recuperação completa para os demais casos. A busca por indícios ainda pode perder grafias muito divergentes. A varredura de alternativas e a comparação do lote continuam tendo custo mesmo quando a via exata resolve a maioria das ofertas.
+
 ## Consequências
 
 ### Positivas

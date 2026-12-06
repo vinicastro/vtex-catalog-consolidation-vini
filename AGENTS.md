@@ -34,6 +34,19 @@ consulte `docs/contexto-do-projeto.md` e
 - Evite abstrações e componentes sem justificativa.
 - Priorize correção funcional e testes significativos.
 
+## Convenções de código Kotlin
+
+- Consulte os exemplos em `docs/kotlin-style-guide.md`. Mantenha DTOs HTTP explicitamente tipados, conversões em extensões e enums de importação em arquivos com responsabilidade própria.
+
+- Prefira `val`. Use `var` quando o estado realmente precisar mudar. Considere `data class` para modelos, DTOs e objetos de valor com igualdade por conteúdo, e value classes quando distinguirem tipos que poderiam ser confundidos.
+- Prefira funções de nível superior ou extensões para conversões, normalizações e operações puras quando a chamada expressar melhor a intenção. Mantenha dependências e efeitos colaterais visíveis.
+- Use expression bodies em funções simples e os recursos de null safety para evitar `!!` e verificações redundantes.
+- Use `when`, operações de coleções e destructuring quando facilitarem a leitura. Use `let`, `apply`, `also`, `run` e `with` com parcimônia.
+- Injete dependências privadas e imutáveis pelo construtor. Concentre anotações Spring nas camadas apropriadas e mantenha o domínio em Kotlin puro.
+- Reserve companion objects para constantes, factories ou loggers associados à classe. Use `object` para singletons ou operações sem estado com uma responsabilidade comum.
+- Escolha nomes descritivos em inglês. Escreva documentação, explicações e comentários necessários em português. Prefira código que explique a intenção por si mesmo.
+- Respeite os pacotes aprovados. Introduza interfaces, abstrações e padrões quando resolverem uma necessidade concreta. Preserve clareza, integridade, desempenho e testabilidade ao simplificar o código.
+
 ## Fluxo de trabalho
 
 - Utilize as skills do Spec Kit nas etapas apropriadas.
