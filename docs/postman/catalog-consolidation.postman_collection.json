@@ -1,0 +1,329 @@
+{
+  "info": {
+    "name": "Consolidação de catálogos",
+    "description": "Inicie a aplicação com uma cópia de trabalho do catálogo de referência. Execute na ordem apresentada. Em Arquivo original, selecione data/reference/ProductEntry.json em Body > binary. Use um banco de trabalho novo para repetir a demonstração de criação.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080"
+    }
+  ],
+  "item": [
+    {
+      "name": "Health",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/actuator/health"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const response = pm.response.json();",
+              "console.log(\"Health\", response.importId, response.summary ?? response.status ?? response.reason?.code);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Arquivo original",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/imports",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "file",
+          "file": {
+            "src": ""
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const response = pm.response.json();",
+              "console.log(\"Arquivo original\", response.importId, response.summary ?? response.status ?? response.reason?.code);",
+              "pm.test(\"Resumo disponível\", () => pm.expect(response.summary.totalRecords).to.be.a(\"number\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Visão resumida",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/imports?view=summary",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "[\n  {\n    \"Name\": \"Fone de ouvido sem fio\",\n    \"SellerName\": \"Loja A\",\n    \"Id\": \"corrigir-01\"\n  }\n]",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const response = pm.response.json();",
+              "console.log(\"Visão resumida\", response.importId, response.summary ?? response.status ?? response.reason?.code);",
+              "pm.test(\"Resumo disponível\", () => pm.expect(response.summary.totalRecords).to.be.a(\"number\"));",
+              "pm.test(\"Lista de ocorrências problemáticas\", () => pm.expect(response.issues).to.be.an(\"array\"));",
+              "pm.test(\"Uma ocorrência inconclusiva\", () => { pm.expect(response.issues.length).to.eql(1); pm.expect(response).not.to.have.property(\"results\"); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Criação",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/imports",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "[\n  {\n    \"Name\": \"Camera Boreal Horizonte Lunar\",\n    \"Brand\": \"Boreal\",\n    \"SellerName\": \"Loja A\",\n    \"Id\": \"ensaio-01\"\n  }\n]",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const response = pm.response.json();",
+              "console.log(\"Criação\", response.importId, response.summary ?? response.status ?? response.reason?.code);",
+              "pm.test(\"Resumo disponível\", () => pm.expect(response.summary.totalRecords).to.be.a(\"number\"));",
+              "pm.test(\"productsCreated = 1\", () => pm.expect(response.summary.productsCreated).to.eql(1));",
+              "pm.test(\"sellerLinksCreated = 1\", () => pm.expect(response.summary.sellerLinksCreated).to.eql(1));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Outro vendedor",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/imports",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "[\n  {\n    \"Name\": \"Camera Boreal Horizonte Lunar\",\n    \"Brand\": \"Boreal\",\n    \"SellerName\": \"Loja B\",\n    \"Id\": \"ensaio-01\"\n  }\n]",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const response = pm.response.json();",
+              "console.log(\"Outro vendedor\", response.importId, response.summary ?? response.status ?? response.reason?.code);",
+              "pm.test(\"Resumo disponível\", () => pm.expect(response.summary.totalRecords).to.be.a(\"number\"));",
+              "pm.test(\"Somente vínculo criado\", () => { pm.expect(response.summary.matched).to.eql(1); pm.expect(response.summary.sellerLinksCreated).to.eql(1); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reimportação",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/imports",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "[\n  {\n    \"Name\": \"Camera Boreal Horizonte Lunar\",\n    \"Brand\": \"Boreal\",\n    \"SellerName\": \"Loja B\",\n    \"Id\": \"ensaio-01\"\n  }\n]",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const response = pm.response.json();",
+              "console.log(\"Reimportação\", response.importId, response.summary ?? response.status ?? response.reason?.code);",
+              "pm.test(\"Resumo disponível\", () => pm.expect(response.summary.totalRecords).to.be.a(\"number\"));",
+              "pm.test(\"sellerLinksReused = 1\", () => pm.expect(response.summary.sellerLinksReused).to.eql(1));",
+              "pm.test(\"sellerLinksCreated = 0\", () => pm.expect(response.summary.sellerLinksCreated).to.eql(0));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Inconclusivo",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/imports",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "[\n  {\n    \"Name\": \"Fone de ouvido sem fio\",\n    \"SellerName\": \"Loja A\",\n    \"Id\": \"corrigir-01\"\n  }\n]",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const response = pm.response.json();",
+              "console.log(\"Inconclusivo\", response.importId, response.summary ?? response.status ?? response.reason?.code);",
+              "pm.test(\"Resumo disponível\", () => pm.expect(response.summary.totalRecords).to.be.a(\"number\"));",
+              "pm.test(\"inconclusive = 1\", () => pm.expect(response.summary.inconclusive).to.eql(1));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Lote parcial",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/imports",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "[\n  {\n    \"Name\": \"Camera Boreal Horizonte Lunar\",\n    \"Brand\": \"Boreal\",\n    \"SellerName\": \"Loja B\",\n    \"Id\": \"ensaio-01\"\n  },\n  {\n    \"Name\": false,\n    \"SellerName\": \"Loja A\"\n  }\n]",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const response = pm.response.json();",
+              "console.log(\"Lote parcial\", response.importId, response.summary ?? response.status ?? response.reason?.code);",
+              "pm.test(\"Resumo disponível\", () => pm.expect(response.summary.totalRecords).to.be.a(\"number\"));",
+              "pm.test(\"Aceitação parcial\", () => { pm.expect(response.summary.matched).to.eql(1); pm.expect(response.summary.invalid).to.eql(1); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "JSON malformado",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/imports",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "[",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));",
+              "const response = pm.response.json();",
+              "console.log(\"JSON malformado\", response.importId, response.summary ?? response.status ?? response.reason?.code);",
+              "pm.test(\"Motivo do erro\", () => pm.expect(response.reason.code).to.eql(\"MALFORMED_BATCH\"));"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

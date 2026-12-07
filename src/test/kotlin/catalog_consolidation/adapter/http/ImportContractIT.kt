@@ -15,6 +15,33 @@ class ImportContractIT
         source: DataSource,
     ) : ImportHttpFixture(source) {
         @Test
+        fun summaryViewReturnsOnlySafeIssuesAndConfirmedEffects() {
+            val body =
+                listOf(
+                    offer("Camera Aurora Horizonte", "Loja Resumo", "ok"),
+                    offer("Fone de ouvido sem fio", "Loja Resumo", "corrigir"),
+                    offer("Fone de ouvido sem fio", "Loja Resumo", "SENTINELA\u0000"),
+                )
+            val first = post(json.writeValueAsString(body), path = "/imports?view=summary")
+            assertEquals(200, first.statusCode())
+            val response = json.readTree(first.body())
+            assertEquals(setOf("importId", "summary", "issues"), response.propertyNames().toSet())
+            val issues = response["issues"].toList()
+            assertEquals(listOf(1, 2), issues.map { it["recordIndex"].asInt() })
+            assertEquals("corrigir", issues.first()["sourceId"].asString())
+            assertEquals("Fone de ouvido sem fio", issues.first()["productName"].asString())
+            assertFalse(first.body().contains("SENTINELA"))
+            assertEquals("Fone de ouvido sem fio", issues.last()["productName"].asString())
+            assertFalse(issues.last().has("sourceId"))
+            assertEquals(1, response["summary"]["productsCreated"].asInt())
+            assertEquals(1, response["summary"]["sellerLinksCreated"].asInt())
+            val replay = json.readTree(post(json.writeValueAsString(body)).body())
+            assertEquals(0, replay["summary"]["productsCreated"].asInt())
+            assertEquals(0, replay["summary"]["sellerLinksCreated"].asInt())
+            assertEquals(1, replay["summary"]["sellerLinksReused"].asInt())
+        }
+
+        @Test
         fun correlatesRecordsWithoutRelyingOnSourceIds() {
             val body =
                 listOf(
@@ -28,7 +55,8 @@ class ImportContractIT
             val result = json.readTree(response.body())
             assertEquals(listOf(0, 1, 2, 3), result["results"].toList().map { it["recordIndex"].asInt() })
             assertEquals(listOf("NEW", "NEW", "NEW", "INVALID"), result["results"].toList().map { it["status"].asString() })
-            assertFalse(response.body().contains("same"))
+            assertEquals("same", result["results"][3]["sourceId"].asString())
+            assertFalse(result["results"][1].has("sourceId"))
         }
 
         @Test
@@ -80,8 +108,10 @@ class ImportContractIT
             assertEquals(200, response.statusCode())
             assertEquals("no-store", response.headers().firstValue("Cache-Control").orElse(""))
             val result = json.readTree(response.body())
-            assertEquals(setOf("importId", "results"), result.propertyNames().toSet())
+            assertEquals(setOf("importId", "results", "summary"), result.propertyNames().toSet())
             UUID.fromString(result["importId"].asString())
+            assertEquals(1, result["summary"]["productsCreated"].asInt())
+            assertEquals(2, result["summary"]["sellerLinksCreated"].asInt())
             val records = result["results"].toList()
             assertEquals(listOf(0, 1), records.map { it["recordIndex"].asInt() })
             assertEquals(listOf("NEW", "MATCH"), records.map { it["status"].asString() })

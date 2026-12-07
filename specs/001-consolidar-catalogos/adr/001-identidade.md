@@ -45,29 +45,36 @@ Com a mesma quantidade e unidade explícita, tratar como equivalentes `12.9"`, `
 
 ### Resolução progressiva
 
+A confirmação de um cadastro existente admite uma descrição normalizada exata com marca declarada coincidente, presente no nome, tipo de produto e medida explícita. A composição precisa identificar um candidato único após a avaliação de conflitos e variantes no catálogo e no lote. Essa evidência por comparação com um cadastro existente não é suficiente para criar um produto novo.
+
 Para criar um produto, a designação composta precisa de corroboração positiva, como marca declarada presente no nome, evidência de modelo, qualificador discriminante ou fato aprovado. Termos genéricos como “sem fio” não acrescentam identidade. A comparação só descarta variedades por medidas quando há valores explícitos e comparáveis de cada lado. Conjuntos de medidas diferentes ou qualificadores parcialmente coincidentes podem refletir informação ausente. A transposição adjacente em um código comercial, com marca e termos de família coincidentes, recupera um candidato plausível. Quando um atributo ausente é identificável, o motivo informa apenas seu nome seguro.
 
 `Name` é a evidência principal. `Brand` e `Category` corroboram a descrição e ajudam a recuperar candidatos. Ausência de marca ou categoria representa informação desconhecida. Uma divergência isolada de categoria permite MATCH quando a identidade pelo nome é suficiente. Marcas explicitamente conflitantes exigem cautela mesmo com nomes iguais. Em MATCH, os atributos canônicos são preservados.
 
 A busca recupera uma palavra lexical com uma única substituição, inserção, remoção ou transposição adjacente quando os demais termos coincidem. A regra reduz o risco de duplicatas por erros pequenos, inclusive sem código de modelo. A semelhança só gera um candidato plausível. Se ofertas equivalentes produzirem decisões de destino diferentes, suas escritas ficam suspensas.
 
-1. **Normalizar e extrair evidências.** Preparar o catálogo e o lote inteiro antes das escritas. Normalizar caixa, espaços, diacríticos, aliases localizados e grafias explícitas de unidades. Manter o texto original para gravação. Qualificadores e medidas informados compõem a identidade na granularidade comercial disponível.
-2. **Tentar a correspondência exata.** Consultar o índice de descrição normalizada. Aceitar um único cadastro específico com marca compatível e sem alternativa plausível conhecida. Conferir também conflitos e relações do lote. Uma oferta mais vaga no lote pode ficar inconclusiva enquanto a variante explícita é confirmada. Evidência conflitante continua bloqueando a confirmação.
-3. **Recuperar e comparar candidatos.** Percorrer o catálogo com indícios de família, fragmentos de designação ou modelo corroborado por marca ou categoria. A forma compacta serve para recuperar candidatos. Uma correspondência por evidências pode aceitar a troca local de posição entre marca declarada e modelo, mantendo o restante da descrição, os qualificadores e as medidas. Campo ausente permanece desconhecido. Conflitos explícitos distinguem variantes quando o contexto permite.
-4. **Resolver.** Confirmar MATCH quando sobrar um cadastro confirmado. Retornar INCONCLUSIVO diante de evidência insuficiente, alternativas plausíveis ou grupo incompatível. Para NEW, exigir uma designação específica e um grupo consistente. A ausência de qualificadores só identifica a versão base se houver evidência positiva quando uma variante conhecida torna a descrição ambígua. CA-17 fornece esse fato por `ApprovedIdentityFacts`.
+O `ProductMatcher` normaliza o catálogo e o lote, extrai suas evidências e indexa os produtos pela descrição normalizada. Para cada oferta, prepara um `ProductMatchContext` imutável que referencia as evidências do catálogo e do lote. A recuperação completa de candidatos só ocorre quando uma etapa precisa dela. O orquestrador declara a cadeia em código Kotlin, na ordem abaixo.
+
+1. **`ExactMatchHandler`** confirma um único cadastro pela descrição normalizada, com evidência suficiente e sem conflitos que impeçam a confirmação. Verifica candidatos concorrentes e as relações do lote antes de decidir.
+2. **`EvidenceMatchHandler`** recupera e compara candidatos por indícios de família, fragmentos de designação ou modelo corroborado por marca ou categoria. Confirma apenas quando há uma equivalência demonstrada e nenhuma alternativa plausível ou relação impeditiva no lote. A troca local de posição entre marca declarada e modelo continua sujeita à compatibilidade da descrição, dos qualificadores e das medidas.
+3. **`AmbiguityHandler`** encerra o caso como INCONCLUSIVO quando a descrição é insuficiente, há relações incompatíveis no lote ou permanecem alternativas plausíveis no catálogo. Usa o nome seguro do atributo diferenciador quando ele é identificável. Quando uma variante conhecida torna o nome base ambíguo, CA-17 fornece a designação aprovada por `ApprovedIdentityFacts`.
+4. **`NewProductHandler`** exige designação específica e evidência positiva no grupo de ofertas equivalentes. Se a criação for confirmada como destino, escolhe o representante pela regra estável aprovada. Evidência insuficiente produz INCONCLUSIVO.
+
+Um handler que retorna sem decisão passa o contexto para o próximo. Uma confirmação ou abstenção encerra a cadeia daquela oferta. Depois, o orquestrador compara as decisões preliminares das ofertas equivalentes e torna inconclusivas as confirmações divergentes. A classificação final de uma ocorrência continua dependendo do efeito confirmado em commit.
 
 ```mermaid
 flowchart TD
-    A[Normalizar catálogo e lote] --> B{Descrição específica e lote consistente?}
-    B -->|Não| U[INCONCLUSIVO]
-    B -->|Sim| C{Exato único com guardas satisfeitas?}
-    C -->|Sim| M[MATCH após commit do vínculo]
-    C -->|Não| D[Recuperar e comparar candidatos]
-    D --> E{Alternativa plausível ou conflito não resolvido?}
-    E -->|Sim| U
-    E -->|Não| F{Cadastro confirmado?}
-    F -->|Sim| M
-    F -->|Não| N[NEW após commit da criação do produto]
+    P[Preparar evidências do lote e índice do catálogo] --> X{ExactMatchHandler: candidato único sem bloqueios?}
+    X -->|Sem decisão| E{EvidenceMatchHandler: evidência confirma candidato único?}
+    E -->|Sem decisão| A{AmbiguityHandler: descrição insuficiente ou ambiguidade?}
+    A -->|Sem decisão| N{NewProductHandler: há evidência para criação?}
+    X -->|Confirma existente| V[Validar decisões entre ofertas equivalentes]
+    E -->|Confirma existente| V
+    N -->|Confirma novo| V
+    A -->|Abstenção| I[INCONCLUSIVO]
+    N -->|Evidência insuficiente| I
+    V -->|Decisões divergentes| I
+    V -->|Decisões coerentes| D[Resolução para persistência]
 ```
 
 Comparar todas as evidências para cada oferta simplificaria a ordem de execução, ao custo de repetir comparações quando a identidade exata já é confiável. Aceitar apenas igualdade normalizada reduziria o custo, mas perderia variantes e grafias que precisam de avaliação. A via progressiva usa a consulta exata com verificação de alternativas e reserva a recuperação completa para os demais casos. A busca por indícios ainda pode perder grafias muito divergentes. A varredura de alternativas e a comparação do lote continuam tendo custo mesmo quando a via exata resolve a maioria das ofertas.
@@ -80,7 +87,7 @@ A abordagem favorece precisão e expõe motivos de abstenção. Uma variante rev
 
 ### Negativas
 
-Comparação exaustiva custa aproximadamente O(n × m + n²) para n ofertas e m produtos. A taxa aceitável de abstenção e a precisão em produção ainda precisam de medição.
+Para n ofertas e m produtos, a varredura de candidatos tem custo da ordem de O(n × m). A comparação das ofertas pode crescer quadraticamente, e as verificações par a par dentro dos grupos equivalentes acrescentam custo. A avaliação de acurácia exige uma amostra rotulada.
 
 ## Riscos e mitigações
 
@@ -97,7 +104,7 @@ Medir latência e memória antes de estreitar a busca. Derivar regras reutilizá
 | Registro genérico e catálogo sem candidato | INCONCLUSIVO, inclusive em catálogo vazio. |
 | Duas linhas preexistentes compatíveis com a mesma identidade | INCONCLUSIVO. Preservar ambas. |
 
-T016 verifica o domínio e T017 inclui as permutações e abstenções no fluxo HTTP com SQLite.
+T016 verifica o domínio e T017 inclui as permutações e abstenções no fluxo HTTP com SQLite. Os testes isolados cobrem as quatro responsabilidades, a ordem da cadeia e a interrupção após confirmação ou abstenção.
 
 ## Critérios para reavaliação
 

@@ -1,4 +1,4 @@
-# Contrato proposto — importar catálogo
+# Contrato HTTP — importar catálogo
 
 ## Operação
 
@@ -8,30 +8,45 @@ A fronteira externa deve autenticar o chamador, verificar a permissão de import
 
 ## Entrada
 
-Cada elemento recebe recordIndex a partir de zero, inclusive um elemento estruturalmente inválido. Aplicam-se as regras de campos e nulidade de RF-12. Processar o documento JSON inteiro e verificar a raiz antes de iniciar gravações. Exigir parâmetros de limite de corpo, profundidade do JSON e admissão de importações concorrentes, alinhados entre borda e serviço. Validar limites em bytes efetivamente lidos, inclusive com tamanho inicialmente desconhecido. Dimensioná-los com medições e documentar os valores na implementação.
+Cada elemento recebe recordIndex a partir de zero, inclusive um elemento estruturalmente inválido. Aplicam-se as regras de campos e nulidade de RF-12. Processar o documento JSON inteiro e verificar a raiz antes de iniciar gravações. Exigir parâmetros de limite de corpo, profundidade do JSON e admissão de importações concorrentes, alinhados entre borda e serviço. Validar limites em bytes efetivamente lidos, inclusive com tamanho inicialmente desconhecido. Os valores configuráveis estão no README. O padrão de quatro admissões simultâneas é inicial e ainda precisa ser dimensionado para o ambiente de produção.
 
 ## Retorno
 
-| Situação | HTTP proposto | Conteúdo mínimo |
+A validação manual com Postman e DB Browser motivou a adição de `summary` às respostas de lotes processados. O resumo contém `totalRecords`, `matched`, `new`, `inconclusive`, `invalid`, `processingErrors`, `productsCreated`, `sellerLinksCreated` e `sellerLinksReused`. Os três últimos campos contabilizam apenas efeitos confirmados em commit.
+
+`POST /imports?view=summary` retorna `importId`, `summary` e `issues`, em ordem de entrada, para as classificações `INCONCLUSIVO`, `INVALID` e `PROCESSING_ERROR`. A visão padrão mantém `results`. Ocorrências problemáticas podem incluir `productName` e `sourceId` fornecidos pela origem quando esses campos, avaliados individualmente, forem válidos e seguros. Cada campo é limitado a 160 caracteres. A integração continua recebendo `recordIndex` e `reason`.
+
+| Situação | HTTP | Conteúdo mínimo |
 |---|---:|---|
-| Array interpretado e resultados individuais disponíveis | 200 | importId e results em ordem de entrada. Um item para cada posição, inclusive erros ou abstenções. Array vazio devolve results vazio. |
+| Array interpretado e resultados individuais disponíveis | 200 | `importId`, `summary` e `results` com um item por posição. Na visão resumida, o retorno inclui `issues` com as ocorrências problemáticas. As listas preservam a ordem de entrada e podem ser vazias. |
 | Sintaxe inválida ou raiz diferente de array | 400 | importId e motivo de arquivo; zero alterações. |
 | Tipo de mídia incompatível ou corpo acima do limite | 415 ou 413 | Rejeição na admissão, antes de gravar. Erros gerados pela borda podem anteceder a atribuição de importId. |
 | Inatividade durante a leitura do corpo | 408 | Motivo seguro e importId quando a conexão permite responder. Nenhuma escrita iniciada. |
 | Integração sem autenticação ou sem permissão | 401 ou 403 na borda | Sem conteúdo de importação. |
 | Serviço sem capacidade de admitir o lote ou banco indisponível antes da avaliação | 503 | Motivo operacional seguro. Se o serviço já atribuiu importId, incluí-lo. |
 
-Cada item contém `recordIndex`, `status` e, quando aplicável, `reason` com código estável e mensagem segura. Os valores de status propostos para o contrato são `MATCH`, `NEW`, `INCONCLUSIVO`, `INVALID` e `PROCESSING_ERROR`. Os três últimos exigem motivo. O insucesso técnico de uma ocorrência não se transforma em produto novo nem invalida as demais. Motivos do arquivo usam o mesmo formato fora da lista.
+Cada item contém `recordIndex`, `status` e, quando aplicável, `reason` com código estável e mensagem segura. Os valores de status do contrato são `MATCH`, `NEW`, `INCONCLUSIVO`, `INVALID` e `PROCESSING_ERROR`. Os três últimos exigem motivo. O insucesso técnico de uma ocorrência não se transforma em produto novo nem invalida as demais. Motivos do arquivo usam o mesmo formato fora da lista.
 
 Quando a evidência permitir identificar o atributo que falta para resolver uma variante, `AMBIGUOUS_VARIANT` inclui `reason.field` com o nome seguro do atributo. Os valores dos candidatos continuam restritos ao catálogo. `TRANSACTION_UNAVAILABLE` sinaliza que a transação não iniciou. `COMMIT_UNCONFIRMED` sinaliza falta de confirmação após tentativa de gravação.
 
 ```json
 {
   "importId": "c63860a0-7ca5-4dae-889d-8fd63dd03409",
+  "summary": {
+    "totalRecords": 3,
+    "matched": 1,
+    "new": 0,
+    "inconclusive": 1,
+    "invalid": 1,
+    "processingErrors": 0,
+    "productsCreated": 0,
+    "sellerLinksCreated": 1,
+    "sellerLinksReused": 0
+  },
   "results": [
     {"recordIndex": 0, "status": "MATCH"},
-    {"recordIndex": 1, "status": "INVALID", "reason": {"code": "REQUIRED_FIELD", "message": "Informe SellerName."}},
-    {"recordIndex": 2, "status": "INCONCLUSIVO", "reason": {"code": "GENERIC_DESCRIPTION", "message": "Complemente a descrição do produto."}}
+    {"recordIndex": 1, "status": "INVALID", "reason": {"code": "REQUIRED_FIELD", "message": "Preencha Name e SellerName.", "field": "SellerName"}},
+    {"recordIndex": 2, "status": "INCONCLUSIVO", "reason": {"code": "GENERIC_DESCRIPTION", "message": "Informe o tipo e a designação comercial do modelo."}}
   ]
 }
 ```

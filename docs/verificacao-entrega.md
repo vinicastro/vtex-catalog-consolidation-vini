@@ -1,8 +1,23 @@
 # Verificação da entrega
 
-## Dependências e qualidade
+## Verificação final
 
-O ciclo de verificação passou com 26 testes unitários e 39 de integração. O JaCoCo confirmou o mínimo de 90% de linhas. O perfil `lint` executou a verificação de estilo.
+O comando `.\mvnw.cmd -B -ntp -Plint clean verify` passou com 40 testes unitários e 42 de integração, sem falhas, erros ou testes ignorados. O ktlint passou. O JaCoCo registrou 949/982 linhas (96,64%) e 609/734 ramos (82,97%), acima do mínimo exigido de 90% de linhas.
+
+Os ensaios HTTP da versão final rodaram em loopback sobre uma cópia temporária do SQLite, inicialmente com 975 produtos e zero vínculos. As duas ofertas sintéticas foram acrescentadas ao lote usado no terceiro e no quarto envios.
+
+| Envio | MATCH | NEW | INCONCLUSIVO | INVALID | PROCESSING_ERROR | Produtos | Vínculos |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Original, 269 registros | 264 | 0 | 4 | 1 | 0 | 975 | 252 |
+| Reenvio original | 264 | 0 | 4 | 1 | 0 | 975 | 252 |
+| Ampliado, 271 registros | 265 | 1 | 4 | 1 | 0 | 976 | 254 |
+| Reenvio ampliado | 266 | 0 | 4 | 1 | 0 | 976 | 254 |
+
+Em cada envio, três registros retornaram `AMBIGUOUS_VARIANT`, um retornou `GENERIC_DESCRIPTION` e um retornou `SUSPICIOUS_CONTENT`. A comparação com a versão aprovada antes da Chain of Responsibility confirmou igualdade dos resultados HTTP por ocorrência e de todas as linhas de produtos e vínculos. O resumo registrou 252 e dois vínculos criados, respectivamente, no primeiro e no terceiro envios, com zero criações nos reenvios. Os atributos dos 975 produtos originais foram preservados. `integrity_check` retornou `ok` e `foreign_key_check` retornou zero violações após cada envio. Os SHA-256 de ambas as referências permaneceram iguais.
+
+As classificações descrevem o comportamento na amostra sem gabarito rotulado. O ensaio não mede acurácia nem demonstra alta disponibilidade, escalabilidade horizontal ou SLOs de produção. O valor inicial de quatro admissões simultâneas é configurável e não foi dimensionado por testes de capacidade.
+
+## Dependências revisadas anteriormente
 
 O Maven Wrapper resolveu Tomcat Core, WebSocket e EL em 11.0.29 usando a propriedade comum `tomcat.version` do Spring Boot. Core e WebSocket vinham do starter Tomcat em escopo de compilação. A versão 11.0.29 contém as correções publicadas para 11.0.27, entre elas CVE-2026-116561, CVE-2026-116600 e CVE-2026-116830. A aplicação usa o conector HTTP embutido e não configura cluster TLS-PSK. O boletim também registra CVE-2026-133325, cuja correção está prevista para 11.0.30. [Boletim Apache Tomcat 11](https://tomcat.apache.org/security-11.html)
 
@@ -20,15 +35,17 @@ Objenesis 3.3 vinha de Mockito no escopo de testes. CVE-2026-116486 afeta versõ
 - [x] Importações, reenvios e conferência dos hashes das referências.
 - [ ] CA-24 com a autenticação e a autorização da borda externa prevista no ADR 003.
 
-Os arquivos originais em `data/reference` são ignorados pelo Git e excluídos do contexto Docker. A inspeção do índice também encontrou duas inclusões preexistentes em `data/ProductEntry.json` e `data/catalog.db`, já ausentes da árvore de trabalho. Revise o índice antes de versionar a entrega. Bancos de trabalho, backups, logs e arquivos locais de ambiente agora têm padrões de exclusão.
+Os arquivos originais são provisionados separadamente em `data/reference`, ignorado pelo Git e excluído do contexto Docker. Bancos de trabalho, backups SQLite, logs, arquivos locais de ambiente e o diretório `target` ficam fora da entrega.
 
-## Ensaio com Docker Compose
+## Histórico do ensaio com Docker Compose
+
+Os números desta seção registram a rodada anterior à confirmação por marca, tipo e medida explícita. As contagens finais estão na primeira seção.
 
 Na rodada de correções, o build e o smoke test foram repetidos em um volume isolado. A indisponibilidade do arquivo SQLite após a inicialização fez `/actuator/health` retornar 503. A restauração do arquivo permitiu os quatro envios com as mesmas classificações e contagens da tabela. A recriação do container e o backup restaurado preservaram o estado final de 976 produtos e 253 vínculos. As verificações dos dois PRAGMAs e dos hashes das referências passaram.
 
 O Wrapper executou 29 testes unitários e 41 de integração, sem falhas. O gate e o ktlint passaram. O JaCoCo registrou 96,50% de linhas e 81,92% de ramos. CA-24 continua dependente da borda externa.
 
-O build final passou e o container respondeu como saudável em `127.0.0.1:18087`. A escrita no volume e o backup foram executados pelo usuário de runtime, UID 10001. A recriação manteve os dados.
+O build daquela rodada passou e o container respondeu como saudável em `127.0.0.1:18087`. A escrita no volume e o backup foram executados pelo usuário de runtime, UID 10001. A recriação manteve os dados.
 
 | Envio | MATCH | NEW | INCONCLUSIVO | INVALID | PROCESSING_ERROR | Produtos totais | Vínculos totais |
 |---|---:|---:|---:|---:|---:|---:|---:|

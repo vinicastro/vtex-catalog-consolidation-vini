@@ -49,6 +49,7 @@ consulte `docs/contexto-do-projeto.md` e
 - Reserve companion objects para constantes, factories ou loggers associados à classe. Use `object` para singletons ou operações sem estado com uma responsabilidade comum.
 - Escolha nomes descritivos em inglês. Escreva documentação, explicações e comentários necessários em português. Prefira código que explique a intenção por si mesmo.
 - Respeite os pacotes aprovados. Introduza interfaces, abstrações e padrões quando resolverem uma necessidade concreta. Preserve clareza, integridade, desempenho e testabilidade ao simplificar o código.
+- Prefira nomes que expressem o conceito de negócio, a origem dos dados e seu estágio de processamento. Evite nomes genéricos que obriguem o leitor a navegar por outras classes para compreender seu significado. Distinga decisões preliminares de resultados efetivamente confirmados.
 
 ## Fluxo de trabalho
 
@@ -64,3 +65,5 @@ consulte `docs/contexto-do-projeto.md` e
 - Busque cobertura superior a 90%, sem sacrificar a qualidade dos testes.
 - Não declare uma validação bem-sucedida sem executá-la.
 - Documente resultados e limitações encontradas.
+
+Nas orquestrações, ordene as etapas pelo fluxo de negócio. Dê nome às condições compostas quando isso esclarecer a decisão. Use argumentos nomeados quando a posição dos valores esconder seu significado. Reserve funções locais e `inline` para situações com benefício concreto.

@@ -1,7 +1,7 @@
 package catalog_consolidation.adapter.database
 
 import catalog_consolidation.domain.product.CatalogProduct
-import catalog_consolidation.domain.product.Destination
+import catalog_consolidation.domain.product.OfferProductResolution
 import catalog_consolidation.domain.product.Product
 import catalog_consolidation.domain.seller.toSellerKey
 import catalog_consolidation.port.out.CatalogPort
@@ -31,7 +31,7 @@ class SqliteCatalog(
         }
 
     override fun confirm(
-        destination: Destination,
+        productResolution: OfferProductResolution,
         sellerName: String,
     ): WriteResult {
         val connection =
@@ -50,7 +50,7 @@ class SqliteCatalog(
             }
             val written =
                 try {
-                    writeProductAndLink(connection, destination, sellerName)
+                    writeProductAndLink(connection, productResolution, sellerName)
                 } catch (failure: SQLException) {
                     if (runCatching { connection.rollback() }.isFailure) return WriteResult.Unconfirmed
                     return if ((failure.errorCode and 0xff) == 5) WriteResult.TransientRollback else WriteResult.RolledBack
@@ -70,13 +70,13 @@ class SqliteCatalog(
 
     private fun writeProductAndLink(
         connection: Connection,
-        destination: Destination,
+        productResolution: OfferProductResolution,
         sellerName: String,
     ): WriteResult.Committed {
         val productId =
-            when (destination) {
-                is Destination.Existing -> destination.productId
-                is Destination.New -> insertProduct(connection, destination.representative)
+            when (productResolution) {
+                is OfferProductResolution.ExistingProduct -> productResolution.productId
+                is OfferProductResolution.NewProduct -> insertProduct(connection, productResolution.representativeProduct)
             }
         val inserted =
             connection
@@ -89,7 +89,7 @@ class SqliteCatalog(
                     statement.setString(3, sellerName.toSellerKey())
                     statement.executeUpdate()
                 }
-        return WriteResult.Committed(productId, destination is Destination.New, inserted == 1)
+        return WriteResult.Committed(productId, productResolution is OfferProductResolution.NewProduct, inserted == 1)
     }
 
     private fun insertProduct(

@@ -11,12 +11,12 @@ data class CatalogProduct(
     val product: Product,
 )
 
-sealed interface Destination {
-    data class Existing(
+sealed interface OfferProductResolution {
+    data class ExistingProduct(
         val productId: Long,
-    ) : Destination
+    ) : OfferProductResolution
 
-    data class New(
-        val representative: Product,
-    ) : Destination
+    data class NewProduct(
+        val representativeProduct: Product,
+    ) : OfferProductResolution
 }

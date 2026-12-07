@@ -40,43 +40,36 @@ internal fun extractIdentityEvidence(
     product: Product,
     facts: ApprovedIdentityFacts,
 ): ProductIdentityEvidence {
-    val name = product.name.descriptionKey()
-    val measures =
+    val name = product.name.normalizeProductDescription()
+    val measuresByUnit =
         measurement
             .findAll(name)
             .groupBy({ it.groupValues[2] }, { it.groupValues[1] })
             .mapValues { (_, values) -> values.toSet() }
     val words = token.findAll(measurement.replace(name, " ")).map { it.value }.toList()
-    val qualifiers = words.filter { it in qualifierWords }.toSet()
-    val family = words.filter { it !in qualifierWords }
-    val identifyingWords = family.filter { it !in genericWords && it != product.brand?.comparisonText() }
+    val variantQualifiers = words.filter { it in qualifierWords }.toSet()
+    val familyTokens = words.filter { it !in qualifierWords }
+    val identifyingWords = familyTokens.filter { it !in genericWords && it != product.brand?.normalizeForComparison() }
     val approved = product in facts.completeBaseDesignations
     val modelEvidence = identifyingWords.any { word -> word.any(Char::isDigit) && word != "5g" }
     val compoundDesignation = identifyingWords.size >= 2
     val brandCorroborated =
-        product.brand?.comparisonText()?.let { brand ->
+        product.brand?.normalizeForComparison()?.let { brand ->
             brand in name && identifyingWords.isNotEmpty()
         } == true
-    val supportsCreation =
-        approved || modelEvidence || brandCorroborated ||
-            (qualifiers.isNotEmpty() && identifyingWords.isNotEmpty())
-    val specific =
-        approved || (
-            (
-                modelEvidence || compoundDesignation || brandCorroborated ||
-                    (qualifiers.isNotEmpty() && identifyingWords.isNotEmpty())
-            ) &&
-                "com" !in words && "para" !in words
-        )
+    val hasQualifiedDesignation = variantQualifiers.isNotEmpty() && identifyingWords.isNotEmpty()
+    val hasCorroboratingEvidence = modelEvidence || brandCorroborated || hasQualifiedDesignation
+    val isDirectDescription = "com" !in words && "para" !in words
+    val hasDescriptiveEvidence = hasCorroboratingEvidence || compoundDesignation
     return ProductIdentityEvidence(
-        product,
-        name,
-        product.brand?.comparisonText(),
-        family,
-        qualifiers,
-        measures,
-        specific,
-        approved,
-        supportsCreation,
+        product = product,
+        name = name,
+        brand = product.brand?.normalizeForComparison(),
+        familyTokens = familyTokens,
+        variantQualifiers = variantQualifiers,
+        measuresByUnit = measuresByUnit,
+        hasSpecificDescription = approved || (hasDescriptiveEvidence && isDirectDescription),
+        hasApprovedBaseDesignation = approved,
+        hasCreationEvidence = approved || hasCorroboratingEvidence,
     )
 }

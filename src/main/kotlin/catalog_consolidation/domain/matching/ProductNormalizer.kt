@@ -16,15 +16,24 @@ private val aliases =
         "notebook" to "laptop",
     )
 
-internal fun String.comparisonText(): String =
-    accents.replace(Normalizer.normalize(trim().lowercase(), Normalizer.Form.NFD), "").replace(spaces, " ")
+internal fun String.normalizeForComparison(): String = normalizeCaseAndAccents().collapseWhitespace()
 
-internal fun String.descriptionKey(): String {
-    val text = comparisonText()
-    val measured = inches.replace(text) { it.groupValues[1] + " in" }
-    return aliases.entries
-        .fold(measured) { current, (alias, canonical) ->
-            current.replace(Regex("(?<![\\p{L}\\d])" + Regex.escape(alias) + "(?![\\p{L}\\d])"), canonical)
-        }.replace(Regex("""(\d)\s*(gb|tb|in)\b"""), "$1 $2")
-        .replace(spaces, " ")
-}
+private fun String.normalizeCaseAndAccents() = accents.replace(Normalizer.normalize(trim().lowercase(), Normalizer.Form.NFD), "")
+
+private fun String.collapseWhitespace() = replace(spaces, " ")
+
+internal fun String.normalizeProductDescription(): String =
+    normalizeForComparison()
+        .normalizeExplicitInches()
+        .applyApprovedAliases()
+        .separateExplicitUnitFromQuantity()
+        .collapseWhitespace()
+
+private fun String.normalizeExplicitInches() = inches.replace(this) { it.groupValues[1] + " in" }
+
+private fun String.applyApprovedAliases() =
+    aliases.entries.fold(this) { description, (alias, canonical) ->
+        description.replace(Regex("(?<![\\p{L}\\d])" + Regex.escape(alias) + "(?![\\p{L}\\d])"), canonical)
+    }
+
+private fun String.separateExplicitUnitFromQuantity() = replace(Regex("""(\d)\s*(gb|tb|in)\b"""), "$1 $2")

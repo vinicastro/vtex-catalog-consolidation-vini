@@ -1,6 +1,6 @@
 package catalog_consolidation.domain.consolidation
 
-enum class ImportReason(
+enum class ImportOutcomeReason(
     val messageForOrigin: String,
 ) {
     REQUIRED_FIELD("Preencha Name e SellerName."),

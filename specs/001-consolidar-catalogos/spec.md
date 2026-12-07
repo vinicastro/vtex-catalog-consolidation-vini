@@ -24,6 +24,10 @@ O marketplace precisa incorporar ofertas de vários vendedores a um catálogo co
 
 ## Cenários de uso e testes de aceite
 
+A validação manual da integração acrescentou um resumo do lote e uma visão opcional restrita às ocorrências que precisam de atenção. Os totais de produtos e vínculos são derivados de gravações confirmadas. [Contrato HTTP](contracts/importacao.md)
+
+Uma descrição exata com marca, tipo e medida explícita pode confirmar um cadastro existente sem código de modelo, desde que as demais evidências sustentem uma identidade única. A criação continua exigindo evidência suficiente por si só. Em registros inválidos, a origem pode receber o nome e o identificador que forem individualmente válidos e seguros.
+
 Nos exemplos, A e B designam vendedores que o negócio reconhece como distintos. Os exemplos de produtos equivalentes ou distintos pressupõem essa relação conhecida por quem verifica o resultado. Eles permitem conferir os efeitos da importação sem antecipar como a aplicação decidirá a identidade em dados reais.
 
 ### História 1 — Incorporar ofertas ao catálogo compartilhado (P1)

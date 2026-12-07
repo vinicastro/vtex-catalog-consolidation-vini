@@ -33,10 +33,11 @@ abstract class ImportHttpFixture(
     protected fun post(
         body: String,
         contentType: String = "application/json",
+        path: String = "/imports",
     ): HttpResponse<String> {
         val request =
             HttpRequest
-                .newBuilder(URI("http://127.0.0.1:$port/imports"))
+                .newBuilder(URI("http://127.0.0.1:$port$path"))
                 .header("Content-Type", contentType)
                 .POST(HttpRequest.BodyPublishers.ofString(body))
                 .build()

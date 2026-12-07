@@ -12,17 +12,17 @@ internal data class ProductIdentityEvidence(
     val product: Product,
     val name: String,
     val brand: String?,
-    val family: List<String>,
-    val qualifiers: Set<String>,
-    val measures: Map<String, Set<String>>,
-    val specific: Boolean,
-    val approvedBase: Boolean,
-    val supportsCreation: Boolean,
+    val familyTokens: List<String>,
+    val variantQualifiers: Set<String>,
+    val measuresByUnit: Map<String, Set<String>>,
+    val hasSpecificDescription: Boolean,
+    val hasApprovedBaseDesignation: Boolean,
+    val hasCreationEvidence: Boolean,
 ) {
-    val compactFamily = family.joinToString("").filter(Char::isLetterOrDigit)
-    val category = product.category?.comparisonText()
-    val modelTokens =
-        family
+    val compactFamilyDesignation = familyTokens.joinToString("").filter(Char::isLetterOrDigit)
+    val category = product.category?.normalizeForComparison()
+    val commercialModelTokens =
+        familyTokens
             .filter { word ->
                 word.any(Char::isDigit) && word.any(Char::isLetter) && !dimensions.matches(word)
             }.toSet()

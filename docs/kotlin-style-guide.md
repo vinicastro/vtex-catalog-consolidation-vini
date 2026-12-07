@@ -6,7 +6,7 @@ Controllers recebem dependências pelo construtor e retornam DTOs explícitos. A
 
 ```kotlin
 data class OfferInput(val name: String, val sellerName: String)
-data class OfferResult(val recordIndex: Int, val status: ImportStatus)
+data class OfferResult(val recordIndex: Int, val status: ImportRecordStatus)
 
 fun OfferInput.toProduct() = Product(name, null, null)
 
@@ -30,3 +30,5 @@ fun preservesSellerSpellingOnReimport() {
 ```
 
 O exemplo ilustra o comportamento esperado. Os testes reais de persistência devem executar em SQLite temporário e conferir o estado confirmado por outra conexão.
+
+Nas orquestrações, ordene as etapas pelo fluxo de negócio. Dê nome às condições compostas quando isso esclarecer a decisão. Use argumentos nomeados quando a posição dos valores esconder seu significado. Reserve funções locais e `inline` para situações com benefício concreto.

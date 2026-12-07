@@ -33,7 +33,32 @@ class ImportObservabilityIT
                 assertEquals(200, failed.statusCode())
                 val response = json.readTree(failed.body())
                 assertEquals("PROCESSING_ERROR", response["results"][0]["status"].asString())
+                val summary = response["summary"]
+                assertEquals(1, summary["processingErrors"].asInt())
+                assertEquals(0, summary["productsCreated"].asInt())
+                assertEquals(0, summary["sellerLinksCreated"].asInt())
+                assertEquals(0, summary["sellerLinksReused"].asInt())
+                val recordLogs =
+                    output.all
+                        .lineSequence()
+                        .filter { it.startsWith("{") }
+                        .map { json.readTree(it) }
+                        .filter { it["message"]?.asString() == "import.record" }
+                        .toList()
+                assertTrue(recordLogs.any { it["status"].asString() == "NEW" && it["level"].asString() == "INFO" })
+                assertTrue(
+                    recordLogs.any {
+                        it["importId"].asString() == response["importId"].asString() &&
+                            it["status"].asString() == "PROCESSING_ERROR" && it["level"].asString() == "ERROR"
+                    },
+                )
+                assertTrue(recordLogs.none { it["status"].asString() == "MATCH" })
                 assertTrue(output.all.contains(response["importId"].asString()))
+                assertTrue(
+                    output.all.lineSequence().any {
+                        it.contains("import.started") && it.contains(response["importId"].asString())
+                    },
+                )
                 assertTrue(output.all.contains("import.completed"))
                 assertTrue(output.all.contains("durationMs"))
                 assertTrue(output.all.contains("classifications"))

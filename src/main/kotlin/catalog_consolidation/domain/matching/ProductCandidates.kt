@@ -2,21 +2,24 @@ package catalog_consolidation.domain.matching
 
 internal fun ProductIdentityEvidence.sharesIdentityIndication(other: ProductIdentityEvidence): Boolean {
     val containedFamily =
-        family.isNotEmpty() && other.family.isNotEmpty() &&
-            (family.containsAll(other.family) || other.family.containsAll(family))
+        familyTokens.isNotEmpty() && other.familyTokens.isNotEmpty() &&
+            (familyTokens.containsAll(other.familyTokens) || other.familyTokens.containsAll(familyTokens))
     val fragmentedDesignation =
-        compactFamily.isNotEmpty() && other.compactFamily.isNotEmpty() &&
-            (compactFamily.contains(other.compactFamily) || other.compactFamily.contains(compactFamily))
+        compactFamilyDesignation.isNotEmpty() && other.compactFamilyDesignation.isNotEmpty() &&
+            (
+                compactFamilyDesignation.contains(other.compactFamilyDesignation) ||
+                    other.compactFamilyDesignation.contains(compactFamilyDesignation)
+            )
     val corroboratedModel =
-        modelTokens.any { it in other.modelTokens } &&
+        commercialModelTokens.any { it in other.commercialModelTokens } &&
             ((brand != null && brand == other.brand) || (category != null && category == other.category))
     return containedFamily || fragmentedDesignation || corroboratedModel || hasSingleWordTypo(other) || hasTransposedModel(other)
 }
 
 // Uma edição em uma palavra lexical, cercada pelos mesmos termos, só recupera um candidato.
 private fun ProductIdentityEvidence.hasSingleWordTypo(other: ProductIdentityEvidence): Boolean {
-    if (family.size < 2 || family.size != other.family.size) return false
-    val differences = family.zip(other.family).filter { (a, b) -> a != b }
+    if (familyTokens.size < 2 || familyTokens.size != other.familyTokens.size) return false
+    val differences = familyTokens.zip(other.familyTokens).filter { (a, b) -> a != b }
     val (left, right) = differences.singleOrNull() ?: return false
     if (minOf(left.length, right.length) < 4 || !left.all(Char::isLetter) || !right.all(Char::isLetter)) return false
     if (left.length == right.length) {
@@ -35,9 +38,9 @@ private fun ProductIdentityEvidence.hasSingleWordTypo(other: ProductIdentityEvid
 
 private fun ProductIdentityEvidence.hasTransposedModel(other: ProductIdentityEvidence): Boolean {
     if (brand == null || brand != other.brand) return false
-    val left = modelTokens.singleOrNull() ?: return false
-    val right = other.modelTokens.singleOrNull() ?: return false
-    if (left.length != right.length || family.filterNot { it == left } != other.family.filterNot { it == right }) return false
+    val left = commercialModelTokens.singleOrNull() ?: return false
+    val right = other.commercialModelTokens.singleOrNull() ?: return false
+    if (left.length != right.length || familyTokens.filterNot { it == left } != other.familyTokens.filterNot { it == right }) return false
     val differences = left.indices.filter { left[it] != right[it] }
     if (differences.size != 2) return false
     val (first, second) = differences
@@ -48,7 +51,7 @@ private fun ProductIdentityEvidence.relevantTo(other: ProductIdentityEvidence) =
 
 // A verificação da via exata para assim que encontra uma alternativa plausível.
 internal fun ProductIdentityEvidence.couldChallengeExact(other: ProductIdentityEvidence): Boolean =
-    relevantTo(other) && compare(other) != Relation.DISTINCT
+    relevantTo(other) && compare(other) != ProductIdentityRelation.DISTINCT
 
 internal data class CatalogProductEvidence(
     val productId: Long,
@@ -57,7 +60,7 @@ internal data class CatalogProductEvidence(
 
 internal data class ComparedCandidate(
     val productId: Long,
-    val relation: Relation,
+    val relation: ProductIdentityRelation,
 )
 
 internal fun recoverCandidates(
@@ -66,7 +69,7 @@ internal fun recoverCandidates(
 ): List<ComparedCandidate> =
     catalog.mapNotNull { (id, candidate) ->
         if (evidence.relevantTo(candidate)) {
-            evidence.compare(candidate).takeUnless { it == Relation.DISTINCT }?.let { ComparedCandidate(id, it) }
+            evidence.compare(candidate).takeUnless { it == ProductIdentityRelation.DISTINCT }?.let { ComparedCandidate(id, it) }
         } else {
             null
         }

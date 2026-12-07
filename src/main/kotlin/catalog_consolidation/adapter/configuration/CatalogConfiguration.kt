@@ -3,6 +3,7 @@ package catalog_consolidation.adapter.configuration
 import catalog_consolidation.adapter.database.CatalogMigration
 import catalog_consolidation.adapter.database.SqliteCatalog
 import catalog_consolidation.adapter.http.ImportJsonReader
+import catalog_consolidation.domain.matching.ApprovedIdentityFacts
 import catalog_consolidation.port.out.CatalogPort
 import catalog_consolidation.port.out.ImportTelemetry
 import catalog_consolidation.service.consolidation.ImportCatalogService
@@ -48,15 +49,20 @@ class CatalogConfiguration {
         }
 
     @Bean
+    fun approvedIdentityFacts() = ApprovedIdentityFacts()
+
+    @Bean
     fun importCatalog(
         catalog: CatalogPort,
         telemetry: ImportTelemetry,
+        identityFacts: ApprovedIdentityFacts,
         @Value("\${catalog.import.writer-wait-ms:1500}") writerWaitMs: Long,
         @Value("\${catalog.import.retry-count:1}") retryCount: Int,
         @Value("\${catalog.import.retry-window-ms:3500}") retryWindowMs: Long,
         @Value("\${catalog.import.processing-ms:15000}") processingMs: Long,
     ) = ImportCatalogService(
         catalog,
+        identityFacts = identityFacts,
         telemetry = telemetry,
         writerWaitMs = writerWaitMs,
         retryCount = retryCount,
@@ -69,7 +75,20 @@ class CatalogConfiguration {
         mapper: ObjectMapper,
         @Value("\${catalog.import.max-bytes:1048576}") maxBytes: Int,
         @Value("\${catalog.import.max-depth:32}") maxDepth: Int,
-    ) = ImportJsonReader(mapper, maxBytes, maxDepth)
+    ): ImportJsonReader {
+        require(maxDepth > 0)
+        val parserFactory =
+            mapper
+                .tokenStreamFactory()
+                .rebuild()
+                .streamReadConstraints(
+                    tools.jackson.core.StreamReadConstraints
+                        .builder()
+                        .maxNestingDepth(maxDepth)
+                        .build(),
+                ).build()
+        return ImportJsonReader(mapper, maxBytes, parserFactory)
+    }
 
     @Bean
     fun catalogDataSource(

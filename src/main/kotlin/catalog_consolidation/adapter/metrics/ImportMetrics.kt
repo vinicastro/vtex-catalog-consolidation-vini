@@ -1,5 +1,10 @@
 package catalog_consolidation.adapter.metrics
 
+import catalog_consolidation.adapter.http.safeProductName
+import catalog_consolidation.adapter.http.safeSourceId
+import catalog_consolidation.adapter.http.summary
+import catalog_consolidation.domain.consolidation.ImportRecord
+import catalog_consolidation.domain.consolidation.ImportRecordStatus
 import catalog_consolidation.domain.consolidation.ImportResult
 import catalog_consolidation.port.out.ImportTelemetry
 import catalog_consolidation.port.out.WriteResult
@@ -29,6 +34,10 @@ class ImportMetrics(
 
     fun rejectedByCapacity() = registry.counter("catalog.import.saturation.rejected").increment()
 
+    fun started(importId: UUID) {
+        logger.atInfo().addKeyValue("importId", importId).log("import.started")
+    }
+
     fun request(
         id: UUID,
         status: Int,
@@ -51,6 +60,7 @@ class ImportMetrics(
     fun completed(
         result: ImportResult,
         elapsedNanos: Long,
+        inputRecordsByIndex: Map<Int, ImportRecord>,
     ) {
         val totals = result.records.groupingBy { it.status }.eachCount()
         logger
@@ -59,11 +69,22 @@ class ImportMetrics(
             .addKeyValue("durationMs", TimeUnit.NANOSECONDS.toMillis(elapsedNanos))
             .addKeyValue("received", result.records.size)
             .addKeyValue("classifications", totals.mapKeys { it.key.name })
+            .addKeyValue("summary", result.summary())
             .log("import.completed")
         result.records.forEach { record ->
             registry.counter("catalog.import.records", "status", record.status.name).increment()
-            logger
-                .atInfo()
+            val inputRecord = inputRecordsByIndex[record.recordIndex]
+            val event =
+                when (record.status) {
+                    ImportRecordStatus.MATCH -> logger.atDebug()
+                    ImportRecordStatus.NEW -> logger.atInfo()
+                    ImportRecordStatus.INCONCLUSIVO, ImportRecordStatus.INVALID -> logger.atWarn()
+                    ImportRecordStatus.PROCESSING_ERROR -> logger.atError()
+                }
+            event
+                .addKeyValue("sourceId", inputRecord?.safeSourceId())
+                .addKeyValue("productName", inputRecord?.safeProductName())
+                .addKeyValue("productId", record.committedProductId)
                 .addKeyValue("importId", result.importId)
                 .addKeyValue("recordIndex", record.recordIndex)
                 .addKeyValue("status", record.status.name)

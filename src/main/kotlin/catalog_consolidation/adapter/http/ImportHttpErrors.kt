@@ -1,6 +1,6 @@
 package catalog_consolidation.adapter.http
 
-import catalog_consolidation.domain.consolidation.ImportReason
+import catalog_consolidation.domain.consolidation.ImportOutcomeReason
 import org.springframework.http.CacheControl
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
@@ -13,13 +13,13 @@ internal class ImportBodyTooLarge : RuntimeException()
 internal class ImportHttpFailure(
     val status: HttpStatus,
     val importId: UUID,
-    val reason: ImportReason,
+    val reason: ImportOutcomeReason,
 ) : RuntimeException(reason.name)
 
 @RestControllerAdvice
 class ImportHttpErrors {
     @ExceptionHandler(ImportHttpFailure::class)
-    internal fun handle(failure: ImportHttpFailure): ResponseEntity<BatchError> =
+    internal fun handleImportFailure(failure: ImportHttpFailure): ResponseEntity<BatchError> =
         ResponseEntity
             .status(failure.status)
             .cacheControl(CacheControl.noStore())

@@ -2,9 +2,17 @@
 
 O serviço recebe ofertas de múltiplos vendedores, identifica produtos equivalentes no catálogo e cria os vínculos em SQLite. Cada ocorrência recebe um resultado. A implementação usa Kotlin, Java 21, Spring Boot e Maven.
 
+## Pré-requisitos e arquivos originais
+
+- Para Docker, use Docker com Compose v2 e o daemon em execução.
+- Para execução local, use JDK 21 no `PATH`. O Maven Wrapper baixa o Maven e as dependências na primeira execução quando o cache estiver vazio.
+- Para os exemplos no Windows, use PowerShell e `curl.exe`. A collection pode ser usada no Postman Desktop.
+
+Na raiz do clone, provisione `data/reference/catalog.db` e `data/reference/ProductEntry.json` a partir dos insumos fornecidos separadamente. O repositório e a imagem Docker não incluem esses arquivos. Mantenha-os intactos e trabalhe com uma cópia do banco.
+
 ## Executar com Docker Compose
 
-Provisione `data/reference/catalog.db` e `data/reference/ProductEntry.json` com os insumos fornecidos separadamente. O Compose precisa manter a montagem do seed em cada recriação e o UID 10001 deve poder lê-lo ao inicializar o volume. Em Linux, confira essa permissão antes do primeiro start. Com Docker em execução, rode na raiz:
+A montagem do banco de referência é necessária em cada recriação. O UID 10001 do container deve conseguir lê-lo para inicializar o volume. Com Docker em execução, rode na raiz do projeto.
 
 ```powershell
 docker compose up --build -d --wait
@@ -16,7 +24,7 @@ O container usa Java 21 e UID 10001. A referência é montada em leitura e copia
 
 ## Executar localmente
 
-Com JDK 21, empacote a aplicação e use uma cópia nova e consistente do catálogo fechado.
+Em um terminal na raiz do projeto, empacote a aplicação e inicie o serviço com uma cópia isolada do catálogo fechado. Os comandos de importação vão em outro terminal.
 
 ```powershell
 .\mvnw.cmd -B -ntp clean verify
@@ -26,27 +34,85 @@ Copy-Item -LiteralPath 'data/reference/catalog.db' -Destination $db
 java -jar target/catalog-consolidation-0.0.1-SNAPSHOT.jar "--catalog.db-path=$db"
 ```
 
-## Importar e conferir
+## Resetar o banco de trabalho
+
+**Atenção.** O reset descarta produtos e vínculos gravados no banco de trabalho. Preserve um backup antes de continuar se precisar desses dados.
+
+- **Docker Compose.** Na raiz do projeto, execute os comandos abaixo. O primeiro remove o volume de trabalho do projeto Compose. A nova inicialização copia o banco de referência montado em leitura.
+- **Local.** Pare a aplicação com Ctrl+C e repita os comandos a partir de `$work = New-Item ...` da seção anterior. A nova execução usa outra cópia em um diretório temporário. A cópia anterior permanece disponível no diretório antigo.
 
 ```powershell
-curl.exe -fsS -H "Content-Type: application/json" --data-binary "@data/reference/ProductEntry.json" http://127.0.0.1:8080/imports
+docker compose down --volumes
+docker compose up --build -d --wait
+```
+
+## Importar e conferir
+
+Execute os exemplos na ordem abaixo, na raiz do projeto, com um banco de trabalho novo. Ajuste a porta de `$baseUrl` se a tiver alterado. No Windows, os JSONs sintéticos são enviados por arquivo temporário para evitar que o PowerShell remova as aspas na passagem de argumentos para `curl.exe`.
+
+```powershell
+$baseUrl = 'http://127.0.0.1:8080'
+curl.exe -fsS -w '\n' "$baseUrl/actuator/health"
+
+# Lote original e reimportação do mesmo arquivo.
+curl.exe -fsS -w '\n' -H 'Content-Type: application/json' --data-binary '@data/reference/ProductEntry.json' "$baseUrl/imports"
+curl.exe -fsS -w '\n' -H 'Content-Type: application/json' --data-binary '@data/reference/ProductEntry.json' "$baseUrl/imports?view=summary"
+
+$offerPath = [IO.Path]::GetTempFileName()
+try {
+    # NEW, com um produto e um vínculo criados.
+    '[{"Name":"Camera Boreal Horizonte Lunar","Brand":"Boreal","SellerName":"Loja A","Id":"ensaio-01"}]' |
+        Set-Content -LiteralPath $offerPath -Encoding ascii
+    curl.exe -fsS -w '\n' -H 'Content-Type: application/json' --data-binary "@$offerPath" "$baseUrl/imports"
+
+    # MATCH, com um vínculo criado e nenhum produto criado.
+    '[{"Name":"Camera Boreal Horizonte Lunar","Brand":"Boreal","SellerName":"Loja B","Id":"ensaio-01"}]' |
+        Set-Content -LiteralPath $offerPath -Encoding ascii
+    curl.exe -fsS -w '\n' -H 'Content-Type: application/json' --data-binary "@$offerPath" "$baseUrl/imports"
+
+    # MATCH, com um vínculo reaproveitado e nenhuma criação.
+    curl.exe -fsS -w '\n' -H 'Content-Type: application/json' --data-binary "@$offerPath" "$baseUrl/imports?view=summary"
+} finally {
+    Remove-Item -LiteralPath $offerPath
+}
+```
+
+A resposta HTTP 200 inclui `importId` e um `summary` com contagens por estado e efeitos confirmados em commit. A visão padrão retorna também `results` em ordem de entrada. A visão `?view=summary` retorna `issues` com as ocorrências `INCONCLUSIVO`, `INVALID` e `PROCESSING_ERROR`. Por exemplo, o último comando devolve uma resposta neste formato.
+
+```json
+{
+  "importId": "00000000-0000-4000-8000-000000000001",
+  "summary": {
+    "totalRecords": 1,
+    "matched": 1,
+    "new": 0,
+    "inconclusive": 0,
+    "invalid": 0,
+    "processingErrors": 0,
+    "productsCreated": 0,
+    "sellerLinksCreated": 0,
+    "sellerLinksReused": 1
+  },
+  "issues": []
+}
+```
+
+No Docker, confira as contagens e a integridade com o cliente SQLite do container. Na execução local, abra o arquivo temporário `$db` em um cliente SQLite.
+
+```powershell
 docker compose exec -T catalog sqlite3 -readonly /var/lib/catalog/catalog.db "SELECT count(*) FROM Product; SELECT count(*) FROM SellerProduct; PRAGMA integrity_check; PRAGMA foreign_key_check;"
 ```
 
-Repita o POST para conferir a idempotência. Para execução local, consulte a cópia `$db` com o seu cliente SQLite. A resposta HTTP 200 contém um `importId` e resultados na ordem de entrada, inclusive para registros inválidos. Os estados são `MATCH`, `NEW`, `INCONCLUSIVO`, `INVALID` e `PROCESSING_ERROR`.
+### Postman Desktop
 
-```json
-{"importId":"00000000-0000-4000-8000-000000000001","results":[{"recordIndex":0,"status":"MATCH"},{"recordIndex":1,"status":"INCONCLUSIVO","reason":{"code":"AMBIGUOUS_VARIANT","message":"Complemente os dados que distinguem o modelo ou a variante."}}]}
-```
+Use **Import → File** e selecione o arquivo da collection no clone. Na aba **Variables**, use `baseUrl=http://127.0.0.1:8080` ou a porta publicada. Execute as requisições na ordem da collection em um banco de trabalho novo. Se já executou a criação sintética por curl, faça o reset antes de repetir o roteiro. Em **Arquivo original**, selecione `data/reference/ProductEntry.json` em **Body → binary**. Os exemplos sintéticos usam **Body → raw → JSON**. [Collection Postman](docs/postman/catalog-consolidation.postman_collection.json)
 
 Lote ilegível recebe 400, inatividade no envio recebe 408 quando a conexão permite resposta, corpo acima do limite recebe 413, mídia incompatível recebe 415 e indisponibilidade ou saturação recebe 503. [Contrato HTTP](specs/001-consolidar-catalogos/contracts/importacao.md)
 
 ## Testes, lint e cobertura
 
 ```powershell
-.\mvnw.cmd -B -ntp test
-.\mvnw.cmd -B -ntp clean verify
-.\mvnw.cmd -B -ntp -Plint verify
+.\mvnw.cmd -B -ntp -Plint clean verify
 ```
 
 Surefire roda os unitários e Failsafe roda os testes HTTP e SQLite em arquivos temporários. O JaCoCo exige 90% de linhas no `verify` e gera o relatório de linhas e ramos em `target/site/jacoco/index.html`. O perfil `lint` executa ktlint no Maven.
@@ -67,15 +133,17 @@ flowchart LR
 
 ```mermaid
 flowchart TD
-    N[Normalizar catálogo e lote] --> A{Evidência específica e lote coerente?}
-    A -->|Não| I[INCONCLUSIVO]
-    A -->|Sim| E{Exato único e sem conflito conhecido?}
-    E -->|Sim| M[MATCH]
-    E -->|Não| C[Recuperar candidatos e comparar evidências]
-    C --> D{Resultado}
-    D -->|Identidade única| M
-    D -->|Incerteza| I
-    D -->|Identidade nova consistente| P[NEW após commit]
+    P[Preparar evidências do lote e índice do catálogo] --> X{ExactMatchHandler: candidato único sem bloqueios?}
+    X -->|Sem decisão| E{EvidenceMatchHandler: evidência confirma candidato único?}
+    E -->|Sem decisão| A{AmbiguityHandler: descrição insuficiente ou ambiguidade?}
+    A -->|Sem decisão| N{NewProductHandler: há evidência para criação?}
+    X -->|Confirma existente| V[Validar decisões entre ofertas equivalentes]
+    E -->|Confirma existente| V
+    N -->|Confirma novo| V
+    A -->|Abstenção| I[INCONCLUSIVO]
+    N -->|Evidência insuficiente| I
+    V -->|Decisões divergentes| I
+    V -->|Decisões coerentes| D[Resolução para persistência]
 ```
 
 O nome orienta a identidade. Marca e categoria corroboram as evidências. O matching determinístico é a referência inicial por permitir rastrear cada decisão e verificar exemplos com testes. Ele conserva os textos originais para gravação e trata similaridade como indício para encontrar candidatos. [ADR 001](specs/001-consolidar-catalogos/adr/001-identidade.md)
@@ -147,23 +215,32 @@ Os padrões abaixo servem à execução local. Ajuste-os conforme o volume, o pr
 | `catalog.import.retry-count` | 1 | Novas tentativas após rollback confirmado de SQLITE_BUSY |
 | `catalog.import.retry-window-ms` | 3.500 | Janela para iniciar retry por ocorrência, com pausa de 25 ms |
 
-A escrita é serializada em uma instância. Um commit indeterminado interrompe as escritas do lote. A importação seguinte lê o estado persistido antes de resolver identidades. A janela de retry regula o início de outra tentativa. O bloqueio dentro de cada tentativa segue o limite do SQLite.
+O semáforo admite quatro requisições por padrão. Esse limite é configurável e o valor inicial não foi dimensionado por testes de capacidade. O writer lock coordena leitura e escrita dentro de uma única instância. A coordenação distribuída entre processos ou réplicas fica fora dessa garantia. Um commit indeterminado interrompe as escritas do lote. A importação seguinte lê o estado persistido antes de resolver identidades. A janela de retry regula o início de outra tentativa. O bloqueio dentro de cada tentativa segue o limite do SQLite.
 
 O Micrometer registra latência e tráfego em `catalog.import.requests`, espera em `catalog.import.writer.wait`, ocupação e rejeições em `catalog.import.active` e `catalog.import.saturation.rejected`, e efeitos em `catalog.import.records.received`, `catalog.import.records`, `catalog.import.products.created`, `catalog.import.links` e `catalog.import.retries`. As tags têm cardinalidade limitada a status e efeito. Logs JSON incluem importId, recordIndex quando aplicável, status, motivo e campo permitido. O Actuator expõe health no HTTP por padrão.
 
 A política de conteúdo suspeito é uma camada adicional. As consultas parametrizadas e os controles da borda continuam necessários. A resposta de uma ocorrência suspeita informa o campo e um motivo seguro.
 
-O aceite externo CA-24 depende da borda prevista no ADR 003. O ensaio deve verificar a integração autorizada, outra integração, um solicitante sem acesso e uma tentativa de acesso direto. Localmente, foram verificados resposta síncrona, `Cache-Control: no-store`, campos permitidos e ausência de consulta posterior.
-
-Uma transação já iniciada conclui ou é revertida pelo SQLite. O prazo de processamento impede novas escritas após expirar. A janela de retry governa o início de outra tentativa por ocorrência. Para limitar a duração total de um envio que continua transmitindo dados, configure um prazo de upload na borda. CA-24 depende de testar a autorização na borda externa. [ADR 003](specs/001-consolidar-catalogos/adr/003-entrega-do-resultado.md)
+**CA-24 permanece pendente** da autenticação e da autorização na borda externa. A verificação local cobre resposta síncrona, `Cache-Control: no-store`, campos permitidos e ausência de consulta posterior. O ensaio da borda deve usar a integração responsável, outra integração, um solicitante sem acesso e uma tentativa de acesso direto. A borda também deve limitar a duração total do upload. O prazo de processamento impede iniciar novas escritas depois de expirar. [ADR 003](specs/001-consolidar-catalogos/adr/003-entrega-do-resultado.md)
 
 ## Resultados e limitações
 
-O ensaio com Docker Compose iniciou com 975 produtos e zero vínculos. O lote de 269 registros retornou 263 MATCH, cinco inconclusivos e um inválido, criando 251 vínculos. Duas ofertas sintéticas do mesmo produto acrescentaram um produto e dois vínculos. As reimportações preservaram as contagens e o SQLite passou nas verificações de integridade e chaves estrangeiras. A recriação do container preservou o volume e o backup foi restaurado em um arquivo separado.
+A verificação final passou com 40 testes unitários e 42 de integração, sem falhas ou testes ignorados. O ktlint e o quality gate passaram. A cobertura foi de 96,64% das linhas e 82,97% dos ramos.
 
-Consulte contagens por estado, motivos de inconclusão, reimportações e verificações do SQLite no relatório. A amostra real não tem gabarito rotulado para calcular acurácia. O tratamento de unidades e aliases depende de evidência disponível e a escrita pressupõe uma única instância. [Relatório de matching](docs/revisao-matching.md) · [Verificação da entrega](docs/verificacao-entrega.md)
+Os ensaios HTTP da versão final usaram uma cópia isolada do SQLite com 975 produtos e zero vínculos no início. O ampliado acrescenta duas ofertas sintéticas do mesmo produto de vendedores distintos. Houve zero `PROCESSING_ERROR` nos quatro envios.
 
-Uma abordagem híbrida futura pode recuperar candidatos com embeddings e classificar pares com modelos supervisionados ou LLMs. Ela exigiria dados rotulados, critérios de abstenção, avaliação de falsos positivos e controle de custo. GTIN/EAN confiável, enriquecimento de atributos, inferência contextual de unidades e aliases sustentados por evidência são evoluções possíveis. O fluxo entregue executa regras determinísticas.
+| Envio | MATCH | NEW | INCONCLUSIVO | INVALID | Produtos | Vínculos |
+|---|---:|---:|---:|---:|---:|---:|
+| Original, 269 registros | 264 | 0 | 4 | 1 | 975 | 252 |
+| Reenvio original | 264 | 0 | 4 | 1 | 975 | 252 |
+| Ampliado, 271 registros | 265 | 1 | 4 | 1 | 976 | 254 |
+| Reenvio ampliado | 266 | 0 | 4 | 1 | 976 | 254 |
+
+As reimportações preservaram as linhas de produtos e vínculos. Os atributos originais, a integridade SQLite, as chaves estrangeiras e os hashes dos insumos foram verificados. O relatório também registra o smoke test Docker de uma rodada anterior. [Verificação da entrega](docs/verificacao-entrega.md) · [Relatório de matching](docs/revisao-matching.md)
+
+A recuperação pode percorrer os produtos do catálogo, e as comparações entre ofertas e grupos de equivalência aumentam com o tamanho do lote. A varredura do catálogo cresce com o produto dos tamanhos do catálogo e do lote. As comparações entre ofertas podem crescer quadraticamente, com verificações adicionais par a par nos grupos de equivalência. A busca pode deixar escapar grafias muito divergentes. A amostra carece de um gabarito rotulado para medir acurácia. Os ensaios também não demonstraram alta disponibilidade, escalabilidade horizontal ou atendimento a SLOs de produção.
+
+Uma evolução possível é recuperar candidatos por embeddings e classificar pares com modelos supervisionados ou LLMs. Uma base rotulada permitiria avaliar falsos positivos, falsos negativos e abstenções na granularidade comercial esperada. O fluxo entregue usa regras determinísticas.
 
 ## Desenvolvimento assistido por IA
 

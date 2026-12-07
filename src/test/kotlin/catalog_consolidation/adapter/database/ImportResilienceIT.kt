@@ -1,7 +1,7 @@
 package catalog_consolidation.adapter.database
 
 import catalog_consolidation.ImportHttpFixture
-import catalog_consolidation.domain.product.Destination
+import catalog_consolidation.domain.product.OfferProductResolution
 import catalog_consolidation.domain.product.Product
 import catalog_consolidation.port.out.WriteResult
 import io.micrometer.core.instrument.MeterRegistry
@@ -39,7 +39,9 @@ class ImportResilienceIT
             val release = java.util.concurrent.CountDownLatch(1)
             val controller =
                 catalog_consolidation.adapter.http.ImportController(
-                    catalog_consolidation.adapter.http.ImportJsonReader(json),
+                    catalog_consolidation.adapter.configuration
+                        .CatalogConfiguration()
+                        .importJsonReader(json, 1_048_576, 32),
                     catalog_consolidation.service.consolidation.ImportCatalogService(SqliteCatalog(source)),
                     catalog_consolidation.adapter.metrics.ImportMetrics(
                         io.micrometer.core.instrument.simple
@@ -74,7 +76,7 @@ class ImportResilienceIT
 
         @Test
         fun distinguishesOpeningFailureFromBusyDuringJdbcCommit() {
-            val destination = Destination.New(Product("Camera Lumen Vereda", "Lumen", null))
+            val productResolution = OfferProductResolution.NewProduct(Product("Camera Lumen Vereda", "Lumen", null))
             val unavailable =
                 object : AbstractDataSource() {
                     override fun getConnection(): Connection = throw SQLException("fixture")
@@ -84,7 +86,7 @@ class ImportResilienceIT
                         password: String?,
                     ) = connection
                 }
-            assertEquals(WriteResult.NotStarted, SqliteCatalog(unavailable).confirm(destination, "A"))
+            assertEquals(WriteResult.NotStarted, SqliteCatalog(unavailable).confirm(productResolution, "A"))
 
             var commits = 0
             var resets = 0
@@ -114,7 +116,7 @@ class ImportResilienceIT
                         password: String?,
                     ) = connection
                 }
-            assertEquals(WriteResult.Unconfirmed, SqliteCatalog(failingCommit).confirm(destination, "A"))
+            assertEquals(WriteResult.Unconfirmed, SqliteCatalog(failingCommit).confirm(productResolution, "A"))
             assertEquals(1, commits)
             assertEquals(0, resets)
             assertEquals(0, database.queryForObject("SELECT count(*) FROM Product WHERE Name = ?", Int::class.java, "Camera Lumen Vereda"))
@@ -174,10 +176,10 @@ class ImportResilienceIT
             val port =
                 object : catalog_consolidation.port.out.CatalogPort by delegate {
                     override fun confirm(
-                        destination: catalog_consolidation.domain.product.Destination,
+                        productResolution: catalog_consolidation.domain.product.OfferProductResolution,
                         sellerName: String,
                     ): catalog_consolidation.port.out.WriteResult {
-                        val saved = delegate.confirm(destination, sellerName)
+                        val saved = delegate.confirm(productResolution, sellerName)
                         if (!first) return saved
                         first = false
                         assertIs<catalog_consolidation.port.out.WriteResult.Committed>(saved)

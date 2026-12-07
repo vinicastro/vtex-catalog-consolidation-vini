@@ -1,13 +1,13 @@
 package catalog_consolidation.port.out
 
 import catalog_consolidation.domain.product.CatalogProduct
-import catalog_consolidation.domain.product.Destination
+import catalog_consolidation.domain.product.OfferProductResolution
 
 interface CatalogPort {
     fun snapshot(): List<CatalogProduct>
 
     fun confirm(
-        destination: Destination,
+        productResolution: OfferProductResolution,
         sellerName: String,
     ): WriteResult
 }
