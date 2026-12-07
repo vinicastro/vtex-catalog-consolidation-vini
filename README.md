@@ -146,7 +146,22 @@ flowchart TD
     V -->|Decisões coerentes| D[Resolução para persistência]
 ```
 
-O nome orienta a identidade. Marca e categoria corroboram as evidências. O matching determinístico é a referência inicial por permitir rastrear cada decisão e verificar exemplos com testes. Ele conserva os textos originais para gravação e trata similaridade como indício para encontrar candidatos. [ADR 001](specs/001-consolidar-catalogos/adr/001-identidade.md)
+### Como a importação decide o destino de cada oferta
+
+1. **Preparar o catálogo e as ofertas.** Depois de validar o lote, o serviço lê todos os produtos cadastrados em uma fotografia do catálogo. O matcher normaliza o `Name` dos produtos dessa fotografia e das ofertas válidas. Para comparar, ajusta caixa, acentos e espaços e padroniza grafias conhecidas de termos e unidades explícitas. Por exemplo, `15.6"` e `15.6 polegadas` representam a mesma medida. Os valores originais ficam disponíveis para cadastro e apresentação.
+2. **Buscar pelo nome normalizado (`ExactMatchHandler`).** O índice do catálogo permite localizar descrições iguais pelo campo `Name`. O matcher confirma um produto existente quando há um único candidato com evidência suficiente, sem conflito relevante ou variante concorrente plausível no catálogo ou no lote. Uma descrição com marca, tipo e medida explícita pode confirmar a identidade mesmo sem código de modelo.
+3. **Comparar evidências adicionais (`EvidenceMatchHandler`).** Se a busca exata não decidir, o matcher procura candidatos por termos da família, fragmentos da descrição e designações de modelo. `Brand` e `Category` complementam as evidências. Por exemplo, uma troca de posição entre a marca declarada e o código de modelo pode preservar a identidade quando o restante da descrição, os qualificadores e as medidas são compatíveis. Semelhança de texto ajuda a encontrar candidatos, mas a confirmação exige evidência de que se trata do mesmo produto.
+4. **Tratar incertezas e decidir sobre cadastro (`AmbiguityHandler` e `NewProductHandler`).** Se houver candidatos plausíveis sem confirmação, variantes que os dados não permitem distinguir ou uma descrição genérica demais, a oferta fica `INCONCLUSIVO` e não gera escrita. Por exemplo, “Fone de ouvido sem fio” não identifica um produto específico. A criação só é proposta quando a oferta ou seu grupo fornece evidência positiva de identidade comercial e nenhum candidato plausível permanece. Antes de gravar, o matcher confere se as decisões das ofertas equivalentes são coerentes entre si. Confirmações divergentes ficam inconclusivas. [ADR 001](specs/001-consolidar-catalogos/adr/001-identidade.md)
+
+### Quando um vínculo é criado
+
+Com a identidade resolvida, a importação verifica o par **produto + vendedor** na gravação. O vendedor é identificado pelo `SellerName`, com diferenças de caixa e espaços nas extremidades ignoradas. O `Id` da origem serve para rastreabilidade.
+
+| Situação | Resultado após confirmação da gravação |
+|---|---|
+| Primeira oferta que cria um produto identificado como novo | `NEW`. Cria o produto e seu primeiro vínculo na mesma transação. |
+| Produto já cadastrado, inclusive se foi criado antes no mesmo lote, oferecido por outro vendedor | `MATCH`. Cria o novo vínculo e preserva os atributos do produto. |
+| Mesmo produto e vendedor já vinculados | `MATCH`. Reaproveita o vínculo e preserva a primeira grafia do vendedor, mesmo que a oferta seja reenviada com outro `Id`. |
 
 A migração com versão preserva os produtos preexistentes e cria a restrição única para produto e vendedor. O reenvio reavalia o catálogo persistido. O identificador de origem serve para rastreio complementar. Cada ocorrência usa uma transação para gravar produto e vínculo, e MATCH conserva os atributos canônicos. [ADR 002](specs/001-consolidar-catalogos/adr/002-persistencia.md)
 
